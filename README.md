@@ -10,7 +10,9 @@ Android 8.0+ · Version 0.7.2 · MIT
 
 [![Searchz Appearance and Privacy settings side by side on a POCO phone](docs/media/settings.png)](docs/media/settings.png)
 
-[Watch the Android demo](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-demo.mp4)
+## Android demo
+
+<img src="docs/media/searchz-demo.gif" width="480" height="1024" alt="Animated walkthrough of Searchz on Android">
 
 ## What it does
 
