@@ -2,19 +2,15 @@
 
 A small native Android browser based on [Search](https://github.com/driceroland/Search) by Office Commun. It uses Android WebView and keeps the address bar, tabs, and browsing settings close at hand.
 
-[Download APK](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-0.7.2.apk) · [Releases](https://github.com/Titaniumses/Searchz/releases) · [Русский](docs/README.ru.md)
+[Download APK](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-0.7.2.apk) · [Set up Mac Handoff](#handoff-on-macos) · [Releases](https://github.com/Titaniumses/Searchz/releases) · [Русский](docs/README.ru.md)
 
 Android 8.0+ · Version 0.7.2 · MIT
 
-<p>
-  <a href="docs/media/page.png"><img src="docs/media/page.png" width="248" alt="A webpage open in Searchz on a POCO phone"></a>
-  <a href="docs/media/tabs.png"><img src="docs/media/tabs.png" width="248" alt="Searchz tab grid with previews of three pages"></a>
-  <a href="docs/media/themes.png"><img src="docs/media/themes.png" width="248" alt="Themes settings with the live new-tab preview on POCO"></a>
-</p>
+[![Searchz on a POCO phone, with a webpage and the tab overview](docs/media/social-preview.png)](docs/media/social-preview.png)
 
-[Watch the Android demo](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-demo.mp4) · [Appearance](docs/media/appearance.png) · [Privacy settings](docs/media/privacy.png)
+[![Searchz Appearance and Privacy settings side by side on a POCO phone](docs/media/settings.png)](docs/media/settings.png)
 
-<a href="docs/media/settings.png"><img src="docs/media/settings.png" width="800" alt="Searchz Appearance and Privacy settings side by side, captured on POCO"></a>
+[Watch the Android demo](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-demo.mp4)
 
 ## What it does
 
@@ -22,6 +18,17 @@ Android 8.0+ · Version 0.7.2 · MIT
 - Choose light, dark, or AMOLED colors, a new-tab background, and a top or bottom address bar.
 - Use optional browsing history, tracker-link cleanup, third-party cookie blocking, and private tabs with separate website storage.
 - Hand regular pages between Searchz on Android and the original Search browser on macOS with [Searchz Handoff](mac-handoff/README.md).
+
+## Handoff on macOS
+
+Use the original Search browser on macOS 15.4 or later and Searchz on Android.
+
+1. Download the [Searchz Handoff ZIP](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-Handoff-macOS-0.7.2.zip) and extract it to a folder you plan to keep. Open `extension/Install Handoff.command` on the Mac.
+2. In Search, go to **Settings → Extensions → Load an unpacked extension → Choose…**. Select the extracted `extension` folder that contains `manifest.json`, click **Load Extension**, then **Add Extension**. Allow native messaging if Search asks.
+3. Connect both devices to the same Wi-Fi. Open **Searchz Handoff** from the Search toolbar, scan the QR code on the phone and confirm pairing in Searchz. You can also scan or paste the pairing code under **Settings → Mac ↔ Android Handoff** in Searchz.
+4. Turn on **Send automatically** in the Mac extension. When Search is in front, its active regular tab appears in a banner at the bottom of the Searchz home screen. Tap the banner to open it. To send a page back, choose **Send to Mac** from a regular tab's menu in Searchz, then **Open in Search** in the extension.
+
+If macOS asks for local network access or permission to control Search, allow it. See the [full Handoff guide](mac-handoff/README.md) for permissions and disconnecting.
 
 ## Install and build
 
