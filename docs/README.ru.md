@@ -2,17 +2,15 @@
 
 Нативный браузер для Android на системном WebView. Неофициальный порт [Search](https://github.com/driceroland/Search) от Office Commun.
 
-[Скачать APK](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-0.7.2.apk) · [Релизы](https://github.com/Titaniumses/Searchz/releases) · [English](../README.md)
+[Скачать APK](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-0.7.2.apk) · [Настроить Handoff](#handoff-на-macos) · [Релизы](https://github.com/Titaniumses/Searchz/releases) · [English](../README.md)
 
 Android 8.0 и новее · Версия 0.7.2 · MIT
 
-<p>
-  <a href="media/home.png"><img src="media/home.png" width="216" alt="Главный экран Searchz"></a>
-  <a href="media/tabs.png"><img src="media/tabs.png" width="216" alt="Сетка вкладок Searchz с превью страниц"></a>
-  <a href="media/themes.png"><img src="media/themes.png" width="216" alt="Темы с живым предпросмотром"></a>
-</p>
+[![Открытая страница и сетка вкладок Searchz на телефоне POCO](media/social-preview.png)](media/social-preview.png)
 
-[Демо с телефона](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-demo.mp4) · [Мастер первого запуска](media/onboarding.png)
+[![Настройки оформления и приватности Searchz на телефоне POCO](media/settings.png)](media/settings.png)
+
+[Демо с телефона](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-demo.mp4)
 
 ## Возможности
 
@@ -20,6 +18,17 @@ Android 8.0 и новее · Версия 0.7.2 · MIT
 - Светлые, тёмные и AMOLED-темы, фоны новой вкладки и адресная строка сверху или снизу.
 - Необязательная история, удаление меток отслеживания, блокировка сторонних cookie и отдельные хранилища приватных вкладок.
 - [Searchz Handoff](../mac-handoff/README.md) передаёт обычные страницы между Searchz на Android и оригинальным Search на Mac в локальной сети.
+
+## Handoff на macOS
+
+Понадобятся оригинальный Search на macOS 15.4 или новее и Searchz на Android.
+
+1. Скачайте [архив Searchz Handoff](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-Handoff-macOS-0.7.2.zip) и распакуйте его в папку, где будете хранить расширение. На Mac запустите `extension/Install Handoff.command`.
+2. В Search откройте **Settings → Extensions → Load an unpacked extension → Choose…**. Выберите распакованную папку `extension` с файлом `manifest.json`, нажмите **Load Extension**, затем **Add Extension**. Если Search спросит, разрешите связь со служебным компонентом.
+3. Подключите оба устройства к одной сети Wi-Fi. Откройте **Searchz Handoff** на панели Search, отсканируйте QR-код телефоном и подтвердите сопряжение в Searchz. Сканер и поле для ручного ввода кода находятся в **Settings → Mac ↔ Android Handoff** в Searchz.
+4. В расширении на Mac включите **Send automatically** («Отправлять автоматически»). Пока Search на переднем плане, его активная обычная вкладка будет предложена внизу главного экрана Searchz. Нажмите на баннер, чтобы её открыть. Для передачи в обратную сторону выберите **Send to Mac** в меню обычной вкладки в Searchz, затем **Open in Search** в расширении.
+
+Если macOS запросит доступ к локальной сети или разрешение управлять Search, подтвердите запрос. Подробнее о разрешениях и отвязке устройств читайте в [инструкции Handoff](../mac-handoff/README.md).
 
 ## Установка и сборка
 
