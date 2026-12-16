@@ -10,7 +10,9 @@ Android 8.0 и новее · Версия 0.7.2 · MIT
 
 [![Настройки оформления и приватности Searchz на телефоне POCO](media/settings.png)](media/settings.png)
 
-[Демо с телефона](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-demo.mp4)
+## Демо на Android
+
+<img src="media/searchz-demo.gif" width="480" height="1024" alt="Анимированное демо браузера Searchz на Android">
 
 ## Возможности
 
