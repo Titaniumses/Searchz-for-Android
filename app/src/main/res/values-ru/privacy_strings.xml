@@ -2,7 +2,7 @@
 <resources>
     <string name="privacy_summary">Защита от слежения, приватные вкладки и данные просмотра</string>
     <string name="privacy_protection">Отслеживание и соединения</string>
-    <string name="privacy_ads_detail">Блокирует известные рекламные и отслеживающие сервисы. Для отдельного сайта настройка доступна в меню страницы.</string>
+    <string name="privacy_ads_detail">Блокирует запросы рекламы и трекеров по встроенным правилам. Разрешить их на отдельном сайте можно в меню страницы.</string>
     <string name="privacy_click_ids">Удалять метки отслеживания кликов</string>
     <string name="privacy_click_ids_detail">Убирает из адресов метки gclid, fbclid и похожие. В приватных вкладках они удаляются всегда.</string>
     <string name="privacy_https">Предпочитать HTTPS для публичных ссылок</string>

@@ -9,7 +9,7 @@
     <string name="welcome_appearance_summary">Choose a theme and accent color. More themes are available in Searchz settings.</string>
     <string name="welcome_search_summary">Searchz will use this provider when you type a query into the address bar.</string>
     <string name="welcome_privacy_summary">Choose which protections apply during regular browsing.</string>
-    <string name="welcome_ads_detail">Blocks known ad and tracking services.</string>
+    <string name="welcome_ads_detail">Blocks ad and tracking requests matched by the built-in rules.</string>
     <string name="welcome_cookies_detail">Limits cookies from services embedded on other sites.</string>
     <string name="welcome_trackers_detail">Removes known tracking tags from addresses you open.</string>
     <string name="welcome_handoff_summary">Continue a page from Search on your Mac on this phone.</string>

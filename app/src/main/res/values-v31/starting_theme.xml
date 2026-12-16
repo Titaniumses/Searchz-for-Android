@@ -1,6 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Search.Starting" parent="Theme.Search.Starting.Base">
-        <item name="android:windowSplashScreenBackground">@color/search_starting_background</item>
+        <item name="android:windowSplashScreenBackground">?attr/searchStartingColor</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="Theme.Search.Starting.Light" parent="Theme.Search.Starting">
+        <item name="searchStartingColor">#F2F5F2</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.Search.Starting.Parchment" parent="Theme.Search.Starting.Light">
+        <item name="searchStartingColor">#FAF3E8</item>
+    </style>
+    <style name="Theme.Search.Starting.Terracotta" parent="Theme.Search.Starting.Light">
+        <item name="searchStartingColor">#F9EEE9</item>
+    </style>
+    <style name="Theme.Search.Starting.Sage" parent="Theme.Search.Starting.Light">
+        <item name="searchStartingColor">#EDF4E9</item>
+    </style>
+    <style name="Theme.Search.Starting.Glacier" parent="Theme.Search.Starting.Light">
+        <item name="searchStartingColor">#EAF3F7</item>
+    </style>
+    <style name="Theme.Search.Starting.Lavender" parent="Theme.Search.Starting.Light">
+        <item name="searchStartingColor">#F3EFF8</item>
+    </style>
+    <style name="Theme.Search.Starting.Rosewood" parent="Theme.Search.Starting">
+        <item name="searchStartingColor">#24191C</item>
+    </style>
+    <style name="Theme.Search.Starting.Forest" parent="Theme.Search.Starting">
+        <item name="searchStartingColor">#111E16</item>
+    </style>
+    <style name="Theme.Search.Starting.Ocean" parent="Theme.Search.Starting">
+        <item name="searchStartingColor">#0C1722</item>
+    </style>
+    <style name="Theme.Search.Starting.Twilight" parent="Theme.Search.Starting">
+        <item name="searchStartingColor">#161827</item>
+    </style>
+    <style name="Theme.Search.Starting.Aubergine" parent="Theme.Search.Starting">
+        <item name="searchStartingColor">#22182A</item>
+    </style>
+    <style name="Theme.Search.Starting.Amoled" parent="Theme.Search.Starting">
+        <item name="searchStartingColor">#000000</item>
     </style>
 </resources>

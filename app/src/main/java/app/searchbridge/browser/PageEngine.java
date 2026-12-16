@@ -41,7 +41,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.IDN;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.HashSet;
@@ -67,20 +66,6 @@ final class PageEngine {
     private static boolean timersSuspended;
     private static final Pattern CHROMIUM_VERSION = Pattern.compile("Chrome/([0-9.]+)");
     private static final byte[] EMPTY_RESPONSE = new byte[0];
-    // Source: Search-iOS Sources/Shield.swift, Copyright (c) 2026 Office Commun (MIT).
-    private static final Set<String> BLOCKED = new HashSet<>(Arrays.asList(
-            "doubleclick.net", "googlesyndication.com", "googleadservices.com",
-            "googletagservices.com", "google-analytics.com", "googletagmanager.com",
-            "adservice.google.com", "amazon-adsystem.com", "adnxs.com", "adsrvr.org",
-            "criteo.com", "criteo.net", "taboola.com", "outbrain.com", "rubiconproject.com",
-            "pubmatic.com", "openx.net", "casalemedia.com", "smartadserver.com",
-            "sharethrough.com", "indexww.com", "bidswitch.net", "33across.com",
-            "teads.tv", "moatads.com", "adroll.com", "scorecardresearch.com", "quantserve.com",
-            "chartbeat.com", "hotjar.com", "mouseflow.com", "fullstory.com", "clarity.ms",
-            "mixpanel.com", "amplitude.com", "segment.com", "segment.io", "branch.io",
-            "appsflyer.com", "adjust.com", "analytics.tiktok.com", "connect.facebook.net",
-            "ads-twitter.com", "analytics.twitter.com"
-    ));
 
     private static final class Page {
         final BrowserData.Tab tab;
@@ -863,18 +848,17 @@ final class PageEngine {
 
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri url = request.getUrl();
             if (request.isForMainFrame()) {
-                return isWeb(request.getUrl().toString()) ? null : emptyResponse(403, "Forbidden");
+                return isWeb(url.toString()) ? null : emptyResponse(403, "Forbidden");
             }
             String top = page.documentHost;
-            if (!blockedFor(page.tab, top)) return null;
-            String domain = host(request.getUrl());
-            for (String parent = domain; !parent.isEmpty(); parent = parentDomain(parent)) {
-                if (BLOCKED.contains(parent) && !domainMatches(top, parent)) {
-                    return emptyResponse(204, "No Content");
-                }
-            }
-            return null;
+            String scheme = url.getScheme();
+            if (!blockedFor(page.tab, top)
+                    || !("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme))) return null;
+            String domain = host(url);
+            return !domain.isEmpty() && ContentBlocklist.forRequests(context.getAssets()).blocks(domain, top, url)
+                    ? emptyResponse(204, "No Content") : null;
         }
 
         @Override
@@ -986,14 +970,5 @@ final class PageEngine {
         }
         host = host.toLowerCase(Locale.ROOT);
         return host.endsWith(".") ? host.substring(0, host.length() - 1) : host;
-    }
-
-    private static boolean domainMatches(String host, String domain) {
-        return host.equals(domain) || host.endsWith("." + domain);
-    }
-
-    private static String parentDomain(String host) {
-        int next = host.indexOf('.');
-        return next < 0 ? "" : host.substring(next + 1);
     }
 }

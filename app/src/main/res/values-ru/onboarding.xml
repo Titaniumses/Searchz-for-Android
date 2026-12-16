@@ -9,7 +9,7 @@
     <string name="welcome_appearance_summary">Выберите тему и цвет акцента. В настройках Searchz доступно больше тем.</string>
     <string name="welcome_search_summary">Эта поисковая система будет отвечать на запросы из адресной строки.</string>
     <string name="welcome_privacy_summary">Выберите защиту для обычных вкладок.</string>
-    <string name="welcome_ads_detail">Блокирует известные рекламные сервисы и трекеры.</string>
+    <string name="welcome_ads_detail">Блокирует запросы рекламы и трекеров по встроенным правилам.</string>
     <string name="welcome_cookies_detail">Ограничивает cookie сторонних сервисов, встроенных в страницы.</string>
     <string name="welcome_trackers_detail">Удаляет известные метки отслеживания из открываемых адресов.</string>
     <string name="welcome_handoff_summary">Продолжайте на телефоне просмотр страницы, открытой в Search на Mac.</string>

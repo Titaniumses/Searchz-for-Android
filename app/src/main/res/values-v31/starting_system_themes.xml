@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- These names are persisted by Android. Keep them stable across app updates. -->
+    <style name="Theme.Search.Starting.System.LightDark" parent="Theme.Search.Starting.Light" />
+    <style name="Theme.Search.Starting.System.LightRosewood" parent="Theme.Search.Starting.Light" />
+    <style name="Theme.Search.Starting.System.LightForest" parent="Theme.Search.Starting.Light" />
+    <style name="Theme.Search.Starting.System.LightOcean" parent="Theme.Search.Starting.Light" />
+    <style name="Theme.Search.Starting.System.LightTwilight" parent="Theme.Search.Starting.Light" />
+    <style name="Theme.Search.Starting.System.LightAubergine" parent="Theme.Search.Starting.Light" />
+    <style name="Theme.Search.Starting.System.LightAmoled" parent="Theme.Search.Starting.Light" />
+
+    <style name="Theme.Search.Starting.System.ParchmentDark" parent="Theme.Search.Starting.Parchment" />
+    <style name="Theme.Search.Starting.System.ParchmentRosewood" parent="Theme.Search.Starting.Parchment" />
+    <style name="Theme.Search.Starting.System.ParchmentForest" parent="Theme.Search.Starting.Parchment" />
+    <style name="Theme.Search.Starting.System.ParchmentOcean" parent="Theme.Search.Starting.Parchment" />
+    <style name="Theme.Search.Starting.System.ParchmentTwilight" parent="Theme.Search.Starting.Parchment" />
+    <style name="Theme.Search.Starting.System.ParchmentAubergine" parent="Theme.Search.Starting.Parchment" />
+    <style name="Theme.Search.Starting.System.ParchmentAmoled" parent="Theme.Search.Starting.Parchment" />
+
+    <style name="Theme.Search.Starting.System.TerracottaDark" parent="Theme.Search.Starting.Terracotta" />
+    <style name="Theme.Search.Starting.System.TerracottaRosewood" parent="Theme.Search.Starting.Terracotta" />
+    <style name="Theme.Search.Starting.System.TerracottaForest" parent="Theme.Search.Starting.Terracotta" />
+    <style name="Theme.Search.Starting.System.TerracottaOcean" parent="Theme.Search.Starting.Terracotta" />
+    <style name="Theme.Search.Starting.System.TerracottaTwilight" parent="Theme.Search.Starting.Terracotta" />
+    <style name="Theme.Search.Starting.System.TerracottaAubergine" parent="Theme.Search.Starting.Terracotta" />
+    <style name="Theme.Search.Starting.System.TerracottaAmoled" parent="Theme.Search.Starting.Terracotta" />
+
+    <style name="Theme.Search.Starting.System.SageDark" parent="Theme.Search.Starting.Sage" />
+    <style name="Theme.Search.Starting.System.SageRosewood" parent="Theme.Search.Starting.Sage" />
+    <style name="Theme.Search.Starting.System.SageForest" parent="Theme.Search.Starting.Sage" />
+    <style name="Theme.Search.Starting.System.SageOcean" parent="Theme.Search.Starting.Sage" />
+    <style name="Theme.Search.Starting.System.SageTwilight" parent="Theme.Search.Starting.Sage" />
+    <style name="Theme.Search.Starting.System.SageAubergine" parent="Theme.Search.Starting.Sage" />
+    <style name="Theme.Search.Starting.System.SageAmoled" parent="Theme.Search.Starting.Sage" />
+
+    <style name="Theme.Search.Starting.System.GlacierDark" parent="Theme.Search.Starting.Glacier" />
+    <style name="Theme.Search.Starting.System.GlacierRosewood" parent="Theme.Search.Starting.Glacier" />
+    <style name="Theme.Search.Starting.System.GlacierForest" parent="Theme.Search.Starting.Glacier" />
+    <style name="Theme.Search.Starting.System.GlacierOcean" parent="Theme.Search.Starting.Glacier" />
+    <style name="Theme.Search.Starting.System.GlacierTwilight" parent="Theme.Search.Starting.Glacier" />
+    <style name="Theme.Search.Starting.System.GlacierAubergine" parent="Theme.Search.Starting.Glacier" />
+    <style name="Theme.Search.Starting.System.GlacierAmoled" parent="Theme.Search.Starting.Glacier" />
+
+    <style name="Theme.Search.Starting.System.LavenderDark" parent="Theme.Search.Starting.Lavender" />
+    <style name="Theme.Search.Starting.System.LavenderRosewood" parent="Theme.Search.Starting.Lavender" />
+    <style name="Theme.Search.Starting.System.LavenderForest" parent="Theme.Search.Starting.Lavender" />
+    <style name="Theme.Search.Starting.System.LavenderOcean" parent="Theme.Search.Starting.Lavender" />
+    <style name="Theme.Search.Starting.System.LavenderTwilight" parent="Theme.Search.Starting.Lavender" />
+    <style name="Theme.Search.Starting.System.LavenderAubergine" parent="Theme.Search.Starting.Lavender" />
+    <style name="Theme.Search.Starting.System.LavenderAmoled" parent="Theme.Search.Starting.Lavender" />
+</resources>

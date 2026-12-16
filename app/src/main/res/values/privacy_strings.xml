@@ -2,7 +2,7 @@
 <resources>
     <string name="privacy_summary">Tracking protection, private tabs and browsing data</string>
     <string name="privacy_protection">Tracking and connections</string>
-    <string name="privacy_ads_detail">Blocks known ad and tracking services. Change this for a site from the page menu.</string>
+    <string name="privacy_ads_detail">Blocks ad and tracking requests matched by the built-in rules. Use the page menu to allow them on a site.</string>
     <string name="privacy_click_ids">Remove click trackers from links</string>
     <string name="privacy_click_ids_detail">Strips IDs such as gclid and fbclid from page addresses. Private tabs always remove them.</string>
     <string name="privacy_https">Prefer HTTPS for public links</string>

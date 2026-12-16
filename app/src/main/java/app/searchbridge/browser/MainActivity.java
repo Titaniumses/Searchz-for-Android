@@ -146,14 +146,18 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         }
         super.onCreate(state);
         if (firstRun) {
+            windowBackdrop.setColor(AppSettings.chrome(AppSettings.Look.DARK, true).paper());
+            getWindow().setBackgroundDrawable(windowBackdrop);
             openFirstRun(getIntent());
             return;
         }
+        colors();
+        windowBackdrop.setColor(paper);
+        getWindow().setBackgroundDrawable(windowBackdrop);
         boolean openHandoff = getIntent().getBooleanExtra(EXTRA_OPEN_HANDOFF, false);
         getIntent().removeExtra(EXTRA_OPEN_HANDOFF);
         homeTheme = new HomeTheme(this);
         handoff = new MacHandoff(getApplicationContext());
-        colors();
         Retained retained = (Retained) getLastNonConfigurationInstance();
         data = retained == null
                 ? new BrowserData(getApplicationContext(), settings.restoreTabs) : retained.data();
@@ -241,8 +245,6 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     }
 
     private void createLayout() {
-        windowBackdrop.setColor(paper);
-        getWindow().setBackgroundDrawable(windowBackdrop);
         LinearLayout root = new LinearLayout(this) {
             private final Paint insetPaint = new Paint();
 
@@ -1700,7 +1702,10 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         }
         new SettingsView(this, settings, data, pages, palette, new SettingsView.Actions() {
             @Override public void open(SettingsView.Category target) { openSettings(target); }
-            @Override public void appearanceChanged() { recreate(); }
+            @Override public void appearanceChanged() {
+                StartingScreen.remember(MainActivity.this, settings);
+                recreate();
+            }
             @Override public void toolbarPositionChanged() { updateToolbarPosition(); }
             @Override public void settingsChanged() {
                 applyPageSettings();
@@ -2358,6 +2363,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     @Override protected void onResume() {
         super.onResume();
         if (pages == null) return;
+        StartingScreen.remember(this, settings);
         resumed = true;
         pages.resume();
         updateHomeIconMotion();

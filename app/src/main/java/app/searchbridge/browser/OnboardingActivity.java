@@ -38,6 +38,11 @@ public final class OnboardingActivity extends Activity {
         if (intent.getData() != null) setIntent(intent);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        StartingScreen.rememberDefault(this);
+    }
+
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putBundle(DRAFT, wizard.state());
@@ -67,6 +72,7 @@ public final class OnboardingActivity extends Activity {
         BrowserData.setInitialEngine(this, choices.searchEngine());
         PageEngine.setInitialPrivacy(this, choices.blockAds(), choices.removeClickTrackers(), choices.preferHttps());
         settings.finishFirstRun();
+        StartingScreen.remember(this, settings);
 
         Intent browser = new Intent(this, MainActivity.class);
         Uri pending = getIntent().getData();
