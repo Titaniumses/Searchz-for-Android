@@ -1,0 +1,33 @@
+name: Bug report
+description: Report a reproducible problem in Searchz for Android or Searchz Handoff.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Searchz version
+      placeholder: 0.7.2
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Device and platform versions
+      description: Include Android and Android System WebView versions, or macOS and Search versions for Handoff.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use a test page or account when possible.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: Redacted screenshots or logs
+      description: Remove private URLs, history, pairing codes, and personal data before attaching files.

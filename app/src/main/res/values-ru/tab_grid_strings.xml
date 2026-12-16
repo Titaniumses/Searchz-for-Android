@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_grid_search">Поиск по вкладкам</string>
+    <string name="tab_grid_clear_search">Очистить поиск вкладок</string>
+    <string name="tab_grid_no_results">Вкладки не найдены</string>
+    <string name="tab_grid_pinned">Закреплено, %1$s</string>
+</resources>

@@ -1,0 +1,32 @@
+<resources>
+    <string name="settings_themes">Themes</string>
+    <string name="settings_themes_summary">Background for blank tabs</string>
+    <string name="home_theme_preview">Blank tab preview</string>
+    <string name="home_theme_plain">Plain</string>
+    <string name="home_theme_solids">Solid colors</string>
+    <string name="home_theme_gradients">Gradients</string>
+    <string name="home_theme_stone">Stone</string>
+    <string name="home_theme_sand">Sand</string>
+    <string name="home_theme_clay">Clay</string>
+    <string name="home_theme_rosewood">Rosewood</string>
+    <string name="home_theme_olive">Olive</string>
+    <string name="home_theme_moss">Moss</string>
+    <string name="home_theme_pine">Pine</string>
+    <string name="home_theme_teal">Teal</string>
+    <string name="home_theme_slate">Slate</string>
+    <string name="home_theme_denim">Denim</string>
+    <string name="home_theme_lilac">Lilac</string>
+    <string name="home_theme_mulberry">Mulberry</string>
+    <string name="home_theme_mist">Mist</string>
+    <string name="home_theme_dune">Dune</string>
+    <string name="home_theme_amber">Amber</string>
+    <string name="home_theme_dawn">Dawn</string>
+    <string name="home_theme_orchard">Orchard</string>
+    <string name="home_theme_grove">Grove</string>
+    <string name="home_theme_tide">Tide</string>
+    <string name="home_theme_glacier">Glacier</string>
+    <string name="home_theme_rain">Rain</string>
+    <string name="home_theme_twilight">Twilight</string>
+    <string name="home_theme_wisteria">Wisteria</string>
+    <string name="home_theme_bloom">Bloom</string>
+</resources>

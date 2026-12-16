@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="handoff_title">Mac ↔ Android Handoff</string>
+    <string name="handoff_summary">Send tabs between Searchz on this phone and your Mac</string>
+    <string name="handoff_instructions">Open the Searchz Handoff extension in Search on your Mac and connect both devices to the same local network.</string>
+    <string name="handoff_scan">Scan pairing QR</string>
+    <string name="handoff_scan_prompt">Point your camera at the QR code shown on the Mac</string>
+    <string name="handoff_scan_found">Pair with this Mac at %1$s?</string>
+    <string name="handoff_code">Pairing code from Mac</string>
+    <string name="handoff_pair">Pair with Mac</string>
+    <string name="handoff_paired">Mac paired</string>
+    <string name="handoff_disconnect">Remove Mac pairing</string>
+    <string name="handoff_disconnected">Mac disconnected from this phone</string>
+    <string name="handoff_send">Send to Mac</string>
+    <string name="handoff_receive">Check for a tab from Mac</string>
+    <string name="handoff_bad_code">Check the pairing code on your Mac</string>
+    <string name="handoff_connection_error">Couldn’t reach Searchz Handoff. Open its extension in Search on your Mac and check that both devices are on the same local network.</string>
+    <string name="handoff_working">Connecting to Mac…</string>
+    <string name="handoff_sent">Tab sent to Mac</string>
+    <string name="handoff_remote_busy">Open or dismiss the previous tab on Mac first</string>
+    <string name="handoff_no_page">No tab from Mac yet</string>
+    <string name="handoff_received">Tab from Mac</string>
+    <string name="handoff_offer">From Mac · %1$s</string>
+    <string name="handoff_open">Open tab from Mac</string>
+    <string name="handoff_dismiss">Dismiss tab from Mac</string>
+    <string name="handoff_guide">How to use Handoff</string>
+    <string name="handoff_guide_setup">Pair your devices</string>
+    <string name="handoff_guide_setup_detail">Open the Searchz Handoff extension in Search on your Mac. Scan its QR code with your phone, choose Searchz if prompted, and tap Pair with Mac. You can also scan from this screen or enter the code manually.</string>
+    <string name="handoff_guide_to_android">From Mac to Android</string>
+    <string name="handoff_guide_to_android_detail">Enable Send automatically in the Mac extension. When you open Searchz on Android, tap the banner at the bottom of the screen. You can also use Check for a tab from Mac here.</string>
+    <string name="handoff_guide_to_mac">From Android to Mac</string>
+    <string name="handoff_guide_to_mac_detail">Open a regular page in Searchz on your phone. In the three-dot menu tap Send to Mac. When the page arrives on your Mac, click Open in Search.</string>
+    <string name="handoff_guide_help">Connection and permissions</string>
+    <string name="handoff_guide_help_detail">Keep Search running on the Mac. Allow Local Network and Automation access if macOS asks. If your Mac’s address changes, pair again with the new QR code. Handoff works with regular tabs.</string>
+</resources>

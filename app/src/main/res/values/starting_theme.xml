@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="search_starting_background">#151C1B</color>
+
+    <style name="Theme.Search.Starting.Base" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/search_starting_background</item>
+        <item name="android:statusBarColor">@color/search_starting_background</item>
+        <item name="android:navigationBarColor">@color/search_starting_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.Search.Starting" parent="Theme.Search.Starting.Base" />
+</resources>

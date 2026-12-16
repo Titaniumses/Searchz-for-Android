@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleDisplayName</key><string>Search Handoff</string>
+    <key>CFBundleExecutable</key><string>SearchHandoff</string>
+    <key>CFBundleIdentifier</key><string>com.officecommun.search.android-handoff</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>Search Handoff</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>LSMinimumSystemVersion</key><string>12.0</string>
+    <key>NSAppleEventsUsageDescription</key><string>Share the address and title of the active regular Search tab with your paired Android device when requested. With automatic sharing enabled, check the active regular tab from any Search profile while Search is in front.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>Pass web addresses between Search on this Mac and your paired Android phone over your local network.</string>
+    <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_summary">Защита от слежения, приватные вкладки и данные просмотра</string>
+    <string name="privacy_protection">Отслеживание и соединения</string>
+    <string name="privacy_ads_detail">Блокирует известные рекламные и отслеживающие сервисы. Для отдельного сайта настройка доступна в меню страницы.</string>
+    <string name="privacy_click_ids">Удалять метки отслеживания кликов</string>
+    <string name="privacy_click_ids_detail">Убирает из адресов метки gclid, fbclid и похожие. В приватных вкладках они удаляются всегда.</string>
+    <string name="privacy_https">Предпочитать HTTPS для публичных ссылок</string>
+    <string name="privacy_https_detail">Переводит обычные HTTP-ссылки на публичных сайтах на HTTPS.</string>
+    <string name="privacy_activity">Активность в браузере</string>
+    <string name="privacy_record_history">Сохранять историю просмотров</string>
+    <string name="privacy_record_history_detail">Записывает посещения страниц и недавно закрытые обычные вкладки. При отключении прежние записи остаются до удаления.</string>
+    <string name="privacy_browsing_data">Данные просмотра</string>
+    <string name="privacy_auto_clear_history">Автоочистка истории</string>
+    <string name="privacy_auto_clear_detail">По истечении интервала история очищается в открытом Searchz или при следующем запуске.</string>
+    <string name="privacy_auto_clear_off">Отключена</string>
+    <string name="privacy_auto_clear_hour">Каждый час</string>
+    <string name="privacy_auto_clear_day">Каждый день</string>
+    <string name="privacy_auto_clear_week">Каждую неделю</string>
+    <string name="privacy_auto_clear_month">Каждые 30 дней</string>
+    <string name="privacy_clear_sites">Очистить данные сайтов и выйти из аккаунтов</string>
+    <string name="privacy_clear_sites_detail">Удаляет cookies, локальное хранилище и кэш сайтов в обычных вкладках.</string>
+    <string name="privacy_clear_sites_prompt">Удалить сохранённые данные всех сайтов в обычных вкладках? На сайтах нужно будет войти заново.</string>
+    <string name="privacy_sites_cleared">Данные сайтов очищены</string>
+    <string name="privacy_clear_cookies">Очистить cookies и выйти из аккаунтов</string>
+    <string name="privacy_clear_cookies_detail">Удаляет cookies из обычных вкладок.</string>
+    <string name="privacy_clear_cookies_prompt">Удалить сохранённые cookies обычных вкладок? На сайтах нужно будет войти заново.</string>
+    <string name="privacy_cookies_cleared">Cookies очищены</string>
+    <string name="privacy_clearing_sites">Идёт очистка данных сайтов. Повторите попытку через мгновение.</string>
+    <string name="privacy_clear_cache">Очистить кэш страниц</string>
+    <string name="privacy_clear_cache_detail">Удаляет загруженные копии файлов, которые используются для показа страниц.</string>
+    <string name="privacy_clear_cache_prompt">Очистить в Searchz сохранённые копии файлов страниц?</string>
+    <string name="privacy_cache_cleared">Кэш страниц очищен</string>
+    <string name="privacy_confirm_clear">Очистить</string>
+</resources>

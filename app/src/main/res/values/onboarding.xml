@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_title">Welcome to Searchz</string>
+    <string name="welcome_step">Step %1$d of %2$d</string>
+    <string name="welcome_next">Next</string>
+    <string name="welcome_finish">Start browsing</string>
+    <string name="welcome_history_summary">Choose whether Searchz remembers the sites you visit on this device.</string>
+    <string name="welcome_history_detail">Keeps regular visits and recently closed tabs on this device. Private tabs stay out of history.</string>
+    <string name="welcome_appearance_summary">Choose a theme and accent color. More themes are available in Searchz settings.</string>
+    <string name="welcome_search_summary">Searchz will use this provider when you type a query into the address bar.</string>
+    <string name="welcome_privacy_summary">Choose which protections apply during regular browsing.</string>
+    <string name="welcome_ads_detail">Blocks known ad and tracking services.</string>
+    <string name="welcome_cookies_detail">Limits cookies from services embedded on other sites.</string>
+    <string name="welcome_trackers_detail">Removes known tracking tags from addresses you open.</string>
+    <string name="welcome_handoff_summary">Continue a page from Search on your Mac on this phone.</string>
+    <string name="welcome_handoff_pairing">Put both devices on the same local network, then scan the pairing QR code from the Searchz Handoff extension on your Mac.</string>
+    <string name="welcome_handoff_setup">Set up Mac Handoff</string>
+</resources>

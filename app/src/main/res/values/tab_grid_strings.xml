@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_grid_search">Find a tab</string>
+    <string name="tab_grid_clear_search">Clear tab search</string>
+    <string name="tab_grid_no_results">No matching tabs</string>
+    <string name="tab_grid_pinned">Pinned, %1$s</string>
+</resources>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_spaces">Пространства и закрепления</string>
+    <string name="settings_spaces_summary">Группировка вкладок и закреплений</string>
+    <string name="select_space">Сменить пространство</string>
+    <string name="move_to_space">Переместить в пространство</string>
+    <string name="space_personal">Личное</string>
+    <string name="space_create">Новое пространство</string>
+    <string name="space_name">Название пространства</string>
+    <string name="space_rename">Переименовать пространство</string>
+    <string name="space_save_name">Сохранить название</string>
+    <string name="space_invalid_name">Введите уникальное название пространства</string>
+    <string name="space_actions">Действия для пространства «%1$s»</string>
+    <string name="space_move_up">Переместить вверх</string>
+    <string name="space_move_down">Переместить вниз</string>
+    <string name="space_remove">Удалить пространство</string>
+    <string name="space_remove_confirm">Вкладки и закрепления из пространства «%1$s» переместятся в исходное пространство.</string>
+    <string name="space_row_description">%1$s, %2$s</string>
+    <string name="space_tabs_and_pins">%1$s · %2$s</string>
+    <string name="close_unpinned_tabs">Закрыть незакреплённые вкладки</string>
+    <string name="close_unpinned_tabs_prompt">Закрыть все незакреплённые вкладки в текущем пространстве?</string>
+    <plurals name="space_tab_count">
+        <item quantity="one">%d вкладка</item>
+        <item quantity="few">%d вкладки</item>
+        <item quantity="many">%d вкладок</item>
+        <item quantity="other">%d вкладки</item>
+    </plurals>
+    <plurals name="space_pin_count">
+        <item quantity="one">%d закрепление</item>
+        <item quantity="few">%d закрепления</item>
+        <item quantity="many">%d закреплений</item>
+        <item quantity="other">%d закрепления</item>
+    </plurals>
+</resources>

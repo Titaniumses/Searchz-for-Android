@@ -1,15 +1,12 @@
-# Build output — build.sh regenerates all of this.
-.build/
-build/
-.swiftpm/
-*.xcuserstate
+.gradle/
+.idea/
+**/build/
+**/.build/
+local.properties
 .DS_Store
-
-# Python's bytecode cache, left in Tests/ by the probe scripts.
-__pycache__/
-
-# Signing material that's tied to one Apple Developer account and should
-# never be committed, even though the scripts happily run without it.
-*.provisionprofile
+*.apk
+*.aab
+*.idsig
+*.jks
+*.keystore
 *.p12
-*.mobileprovision

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_spaces">Spaces &amp; Pins</string>
+    <string name="settings_spaces_summary">Organize tabs and pins by space</string>
+    <string name="select_space">Switch space</string>
+    <string name="move_to_space">Move to space</string>
+    <string name="space_personal">Personal</string>
+    <string name="space_create">New space</string>
+    <string name="space_name">Space name</string>
+    <string name="space_rename">Rename space</string>
+    <string name="space_save_name">Save name</string>
+    <string name="space_invalid_name">Enter a unique space name</string>
+    <string name="space_actions">Actions for %1$s</string>
+    <string name="space_move_up">Move up</string>
+    <string name="space_move_down">Move down</string>
+    <string name="space_remove">Remove space</string>
+    <string name="space_remove_confirm">Tabs and pins from %1$s will move to your original space.</string>
+    <string name="space_row_description">%1$s, %2$s</string>
+    <string name="space_tabs_and_pins">%1$s · %2$s</string>
+    <string name="close_unpinned_tabs">Close unpinned tabs</string>
+    <string name="close_unpinned_tabs_prompt">Close all unpinned tabs in the current space?</string>
+    <plurals name="space_tab_count">
+        <item quantity="one">%d tab</item>
+        <item quantity="other">%d tabs</item>
+    </plurals>
+    <plurals name="space_pin_count">
+        <item quantity="one">%d pin</item>
+        <item quantity="other">%d pins</item>
+    </plurals>
+</resources>

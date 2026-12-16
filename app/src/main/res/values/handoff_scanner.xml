@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="handoff_scan_title">Scan pairing QR</string>
+    <string name="handoff_scan_starting">Opening camera…</string>
+    <string name="handoff_scan_camera_unavailable">No camera is available. You can enter the pairing code in Handoff settings.</string>
+    <string name="handoff_scan_camera_error">Couldn’t open the camera. Try again or enter the pairing code in Handoff settings.</string>
+    <string name="handoff_scan_camera_permission">Allow camera access to scan the Mac pairing code.</string>
+    <string name="handoff_scan_allow_camera">Allow camera</string>
+    <string name="handoff_scan_retry">Try again</string>
+    <string name="handoff_scan_invalid_qr">Scan the pairing QR shown by the Searchz Handoff extension on your Mac.</string>
+</resources>

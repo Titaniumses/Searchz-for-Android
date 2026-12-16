@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="handoff_scan_title">QR-код сопряжения</string>
+    <string name="handoff_scan_starting">Открываем камеру…</string>
+    <string name="handoff_scan_camera_unavailable">Камера недоступна. Можно ввести код сопряжения в настройках Handoff.</string>
+    <string name="handoff_scan_camera_error">Не удалось открыть камеру. Попробуйте ещё раз или введите код в настройках Handoff.</string>
+    <string name="handoff_scan_camera_permission">Разрешите доступ к камере, чтобы отсканировать код с Mac.</string>
+    <string name="handoff_scan_allow_camera">Разрешить камеру</string>
+    <string name="handoff_scan_retry">Попробовать ещё раз</string>
+    <string name="handoff_scan_invalid_qr">Отсканируйте QR-код сопряжения из расширения Searchz Handoff на Mac.</string>
+</resources>

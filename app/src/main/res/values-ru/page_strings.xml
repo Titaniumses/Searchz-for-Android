@@ -1,0 +1,15 @@
+<resources>
+    <string name="page_valid_url">Введите адрес с HTTP или HTTPS.</string>
+    <string name="page_open_article">Сначала откройте статью.</string>
+    <string name="page_reading_unavailable">Режим чтения недоступен.</string>
+    <string name="page_no_article">На странице не удалось найти статью.</string>
+    <string name="page_no_app">Нет приложения для открытия этой ссылки.</string>
+    <string name="page_load_error">Не удалось загрузить страницу.</string>
+    <string name="page_renderer_error">Страница перестала отвечать. Попробуйте обновить её.</string>
+    <string name="page_open_in_tab">Открыть в новой вкладке</string>
+    <string name="page_copy_link">Скопировать ссылку</string>
+    <string name="page_confirm_external">Открыть ссылку в другом приложении?</string>
+    <string name="page_open_external">Открыть</string>
+    <string name="page_private_unavailable">Обновите Android System WebView, чтобы пользоваться приватными вкладками.</string>
+    <string name="page_private_download">Чтобы скачать этот файл, откройте ссылку в обычной вкладке.</string>
+</resources>

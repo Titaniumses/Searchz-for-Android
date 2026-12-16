@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Searchz Handoff</title>
+    <link rel="stylesheet" href="popup.css">
+    <script defer src="popup.js"></script>
+  </head>
+  <body>
+    <header>
+      <img class="brand" src="icon-32.png" alt="">
+      <div>
+        <h1 data-text="extensionName">Searchz Handoff</h1>
+        <p id="status" role="status" aria-live="polite"></p>
+      </div>
+    </header>
+    <main>
+      <p class="panel setup" id="setup" data-text="setup" hidden></p>
+      <div id="controls" hidden>
+        <p class="panel setup" id="automation-help" data-text="automationHelp" hidden></p>
+        <label class="panel switch-row" for="automatic">
+          <span><strong data-text="automatic"></strong><span class="detail" data-text="automaticDetail"></span></span>
+          <input id="automatic" type="checkbox" role="switch">
+        </label>
+        <section class="panel" id="incoming" aria-labelledby="incoming-heading" hidden>
+          <h2 id="incoming-heading" data-text="incoming"></h2>
+          <p id="incoming-title" dir="auto"></p>
+          <p class="detail" id="incoming-url" dir="ltr"></p>
+          <div class="actions">
+            <button type="button" class="primary" id="open" data-text="open"></button>
+            <button type="button" id="dismiss" data-text="dismiss"></button>
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="pair-heading">
+          <div class="section-heading">
+            <h2 id="pair-heading" data-text="pair"></h2>
+            <button type="button" class="icon-button" id="ask-disconnect" aria-controls="confirm" aria-expanded="false" hidden>
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <p class="detail" data-text="pairDetail"></p>
+          <img class="qr" id="qr" alt="" hidden>
+          <details id="code-options" hidden>
+            <summary data-text="code"></summary>
+            <div class="actions code-actions">
+              <input type="text" id="code" dir="ltr" readonly spellcheck="false" autocomplete="off">
+              <button type="button" id="copy" data-text="copy"></button>
+            </div>
+            <p class="detail" id="copy-result" role="status"></p>
+          </details>
+          <div class="confirm" id="confirm" role="group" aria-labelledby="disconnect-detail" hidden>
+            <p class="detail" id="disconnect-detail" data-text="disconnectDetail"></p>
+            <div class="actions">
+              <button type="button" class="destructive" id="disconnect" data-text="disconnectYes"></button>
+              <button type="button" id="cancel" data-text="cancel"></button>
+            </div>
+          </div>
+          <p class="detail" id="disconnect-result" role="status"></p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

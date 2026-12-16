@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="handoff_title">Handoff между Mac и Android</string>
+    <string name="handoff_summary">Передавайте вкладки между Searchz на телефоне и на Mac</string>
+    <string name="handoff_instructions">Откройте расширение Searchz Handoff в браузере Search на Mac и подключите оба устройства к одной локальной сети.</string>
+    <string name="handoff_scan">Сканировать QR для сопряжения</string>
+    <string name="handoff_scan_prompt">Наведите камеру на QR-код на экране Mac</string>
+    <string name="handoff_scan_found">Подключить Mac с адресом %1$s?</string>
+    <string name="handoff_code">Код сопряжения с Mac</string>
+    <string name="handoff_pair">Подключить Mac</string>
+    <string name="handoff_paired">Mac подключён</string>
+    <string name="handoff_disconnect">Отключить Mac</string>
+    <string name="handoff_disconnected">Mac отключён от этого телефона</string>
+    <string name="handoff_send">Отправить на Mac</string>
+    <string name="handoff_receive">Проверить вкладку с Mac</string>
+    <string name="handoff_bad_code">Проверьте код сопряжения на Mac</string>
+    <string name="handoff_connection_error">Не удалось подключиться. Откройте расширение Searchz Handoff в браузере Search на Mac и проверьте, что оба устройства в одной локальной сети.</string>
+    <string name="handoff_working">Подключение к Mac…</string>
+    <string name="handoff_sent">Вкладка отправлена на Mac</string>
+    <string name="handoff_remote_busy">Сначала откройте или отклоните предыдущую вкладку на Mac</string>
+    <string name="handoff_no_page">Пока нет вкладок с Mac</string>
+    <string name="handoff_received">Вкладка с Mac</string>
+    <string name="handoff_offer">С Mac · %1$s</string>
+    <string name="handoff_open">Открыть вкладку с Mac</string>
+    <string name="handoff_dismiss">Отклонить вкладку с Mac</string>
+    <string name="handoff_guide">Как пользоваться Handoff</string>
+    <string name="handoff_guide_setup">Сопряжение устройств</string>
+    <string name="handoff_guide_setup_detail">Откройте расширение Searchz Handoff в браузере Search на Mac. Отсканируйте QR-код камерой телефона, выберите Searchz, если Android спросит, и нажмите «Подключить Mac». Код можно отсканировать и на этом экране или ввести вручную.</string>
+    <string name="handoff_guide_to_android">С Mac на Android</string>
+    <string name="handoff_guide_to_android_detail">Включите «Отправлять автоматически» в расширении на Mac. Когда откроете Searchz на Android, нажмите баннер внизу экрана. Вкладку также можно найти через «Проверить вкладку с Mac».</string>
+    <string name="handoff_guide_to_mac">С Android на Mac</string>
+    <string name="handoff_guide_to_mac_detail">Откройте обычную страницу в Searchz на телефоне. В меню с тремя точками выберите «Отправить на Mac». Когда страница придёт, нажмите Open in Search на Mac.</string>
+    <string name="handoff_guide_help">Подключение и разрешения</string>
+    <string name="handoff_guide_help_detail">Оставьте Search запущенным на Mac. Разрешите «Локальную сеть» и «Автоматизацию», если macOS запросит доступ. При смене адреса Mac подключитесь по новому QR-коду. Handoff работает с обычными вкладками.</string>
+</resources>

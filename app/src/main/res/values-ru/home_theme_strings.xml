@@ -1,0 +1,32 @@
+<resources>
+    <string name="settings_themes">Темы</string>
+    <string name="settings_themes_summary">Фон пустых вкладок</string>
+    <string name="home_theme_preview">Предпросмотр пустой вкладки</string>
+    <string name="home_theme_plain">Без фона</string>
+    <string name="home_theme_solids">Однотонные</string>
+    <string name="home_theme_gradients">Градиенты</string>
+    <string name="home_theme_stone">Камень</string>
+    <string name="home_theme_sand">Песок</string>
+    <string name="home_theme_clay">Глина</string>
+    <string name="home_theme_rosewood">Палисандр</string>
+    <string name="home_theme_olive">Олива</string>
+    <string name="home_theme_moss">Мох</string>
+    <string name="home_theme_pine">Сосна</string>
+    <string name="home_theme_teal">Бирюза</string>
+    <string name="home_theme_slate">Сланец</string>
+    <string name="home_theme_denim">Деним</string>
+    <string name="home_theme_lilac">Сирень</string>
+    <string name="home_theme_mulberry">Шелковица</string>
+    <string name="home_theme_mist">Туман</string>
+    <string name="home_theme_dune">Дюны</string>
+    <string name="home_theme_amber">Янтарь</string>
+    <string name="home_theme_dawn">Рассвет</string>
+    <string name="home_theme_orchard">Сад</string>
+    <string name="home_theme_grove">Роща</string>
+    <string name="home_theme_tide">Прилив</string>
+    <string name="home_theme_glacier">Ледник</string>
+    <string name="home_theme_rain">Дождь</string>
+    <string name="home_theme_twilight">Сумерки</string>
+    <string name="home_theme_wisteria">Глициния</string>
+    <string name="home_theme_bloom">Цветение</string>
+</resources>

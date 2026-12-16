@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleDisplayName</key><string>Searchz Handoff</string>
+    <key>CFBundleExecutable</key><string>SearchHandoffHost</string>
+    <key>CFBundleIdentifier</key><string>com.officecommun.search.android-handoff</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>Searchz Handoff</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>NSAppleEventsUsageDescription</key><string>Check the active regular tab in Search for your paired Searchz device when you enable automatic sharing.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>Pass web addresses between Search on this Mac and Searchz on your paired Android device over your local network.</string>
+</dict>
+</plist>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_summary">Tracking protection, private tabs and browsing data</string>
+    <string name="privacy_protection">Tracking and connections</string>
+    <string name="privacy_ads_detail">Blocks known ad and tracking services. Change this for a site from the page menu.</string>
+    <string name="privacy_click_ids">Remove click trackers from links</string>
+    <string name="privacy_click_ids_detail">Strips IDs such as gclid and fbclid from page addresses. Private tabs always remove them.</string>
+    <string name="privacy_https">Prefer HTTPS for public links</string>
+    <string name="privacy_https_detail">Upgrades standard HTTP page links on public sites.</string>
+    <string name="privacy_activity">Browsing activity</string>
+    <string name="privacy_record_history">Save browsing history</string>
+    <string name="privacy_record_history_detail">Records visits and recently closed tabs in regular browsing. Turning this off keeps saved history until you delete it.</string>
+    <string name="privacy_browsing_data">Browsing data</string>
+    <string name="privacy_auto_clear_history">Auto-clear history</string>
+    <string name="privacy_auto_clear_detail">When the interval ends, history clears while Searchz is open or the next time you open it.</string>
+    <string name="privacy_auto_clear_off">Off</string>
+    <string name="privacy_auto_clear_hour">Every hour</string>
+    <string name="privacy_auto_clear_day">Every day</string>
+    <string name="privacy_auto_clear_week">Every week</string>
+    <string name="privacy_auto_clear_month">Every 30 days</string>
+    <string name="privacy_clear_sites">Clear site data and sign-ins</string>
+    <string name="privacy_clear_sites_detail">Removes cookies, local storage and cached site data in ordinary tabs.</string>
+    <string name="privacy_clear_sites_prompt">Clear saved data from all sites in ordinary tabs? You will need to sign in again.</string>
+    <string name="privacy_sites_cleared">Site data cleared</string>
+    <string name="privacy_clear_cookies">Clear cookies and sign-ins</string>
+    <string name="privacy_clear_cookies_detail">Removes cookies from ordinary tabs.</string>
+    <string name="privacy_clear_cookies_prompt">Clear saved cookies from ordinary tabs? You will need to sign in again.</string>
+    <string name="privacy_cookies_cleared">Cookies cleared</string>
+    <string name="privacy_clearing_sites">Site data is being cleared. Try again in a moment.</string>
+    <string name="privacy_clear_cache">Clear page cache</string>
+    <string name="privacy_clear_cache_detail">Removes the downloaded copies of files used to display pages.</string>
+    <string name="privacy_clear_cache_prompt">Clear cached page files from Searchz?</string>
+    <string name="privacy_cache_cleared">Page cache cleared</string>
+    <string name="privacy_confirm_clear">Clear</string>
+</resources>
