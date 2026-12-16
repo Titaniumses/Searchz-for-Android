@@ -1,10 +1,10 @@
-# Searchz
+# Searchz for Android
 
 A small native Android browser based on [Search](https://github.com/driceroland/Search) by Office Commun. It uses Android WebView and keeps the address bar, tabs, and browsing settings close at hand.
 
-[Download APK](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-0.7.2.apk) · [Set up Mac Handoff](#handoff-on-macos) · [Releases](https://github.com/Titaniumses/Searchz/releases) · [Русский](docs/README.ru.md)
+[Download APK](https://github.com/Titaniumses/Searchz-for-Android/releases/download/v0.7.3/Searchz-0.7.3.apk) · [Set up Mac Handoff](#handoff-on-macos) · [Releases](https://github.com/Titaniumses/Searchz-for-Android/releases) · [Русский](docs/README.ru.md)
 
-Android 8.0+ · Version 0.7.2 · MIT
+Android 8.0+ · Version 0.7.3 · MIT
 
 [![Searchz on a POCO phone, with a webpage and the tab overview](docs/media/social-preview.png)](docs/media/social-preview.png)
 
@@ -25,7 +25,7 @@ Android 8.0+ · Version 0.7.2 · MIT
 
 Use the original Search browser on macOS 15.4 or later and Searchz on Android.
 
-1. Download the [Searchz Handoff ZIP](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-Handoff-macOS-0.7.2.zip) and extract it to a folder you plan to keep. Open `extension/Install Handoff.command` on the Mac.
+1. Download the [Searchz Handoff ZIP](https://github.com/Titaniumses/Searchz-for-Android/releases/download/v0.7.3/Searchz-Handoff-macOS-0.7.2.zip) and extract it to a folder you plan to keep. Open `extension/Install Handoff.command` on the Mac.
 2. In Search, go to **Settings → Extensions → Load an unpacked extension → Choose…**. Select the extracted `extension` folder that contains `manifest.json`, click **Load Extension**, then **Add Extension**. Allow native messaging if Search asks.
 3. Connect both devices to the same Wi-Fi. Open **Searchz Handoff** from the Search toolbar, scan the QR code on the phone and confirm pairing in Searchz. You can also scan or paste the pairing code under **Settings → Mac ↔ Android Handoff** in Searchz.
 4. Turn on **Send automatically** in the Mac extension. When Search is in front, its active regular tab appears in a banner at the bottom of the Searchz home screen. Tap the banner to open it. To send a page back, choose **Send to Mac** from a regular tab's menu in Searchz, then **Open in Search** in the extension.
@@ -34,7 +34,7 @@ If macOS asks for local network access or permission to control Search, allow it
 
 ## Install and build
 
-Download the APK from [Releases](https://github.com/Titaniumses/Searchz/releases). Android may ask you to allow installation from the app that opened the APK. Private tabs require Android System WebView with support for multiple profiles and browsing-data deletion. See [privacy and storage](docs/privacy.md) for what Searchz keeps on the device.
+Download the APK from [Releases](https://github.com/Titaniumses/Searchz-for-Android/releases). Android may ask you to allow installation from the app that opened the APK. Private tabs require Android System WebView with support for multiple profiles and browsing-data deletion. See [privacy and storage](docs/privacy.md) for what Searchz keeps on the device.
 
 To build, install JDK 17, Android SDK Platform 36, and Build Tools 36.0.0, then run:
 

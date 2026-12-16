@@ -3,8 +3,8 @@
 The Android app and Mac companion extension live on the `android` branch. Open pull requests against that branch.
 
 ```sh
-git clone --branch android https://github.com/Titaniumses/Searchz.git
-cd Searchz
+git clone --branch android https://github.com/Titaniumses/Searchz-for-Android.git
+cd Searchz-for-Android
 ./gradlew :app:assembleDebug :app:lintRelease
 ```
 
