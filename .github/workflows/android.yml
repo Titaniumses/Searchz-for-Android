@@ -3,6 +3,9 @@ name: Android build
 on:
   push:
     branches: [android]
+    paths-ignore:
+      - README.md
+      - 'docs/**'
   pull_request:
     branches: [android]
   workflow_dispatch:
@@ -22,7 +25,5 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Build debug APK and run release lint
         run: ./gradlew --no-daemon :app:assembleDebug :app:lintRelease
