@@ -7,12 +7,14 @@ A small native Android browser based on [Search](https://github.com/driceroland/
 Android 8.0+ · Version 0.7.2 · MIT
 
 <p>
-  <a href="docs/media/home.png"><img src="docs/media/home.png" width="216" alt="Searchz home screen with the address bar at the bottom"></a>
-  <a href="docs/media/tabs.png"><img src="docs/media/tabs.png" width="216" alt="Searchz tab grid with previews of three pages"></a>
-  <a href="docs/media/themes.png"><img src="docs/media/themes.png" width="216" alt="Searchz Themes settings with the live new-tab preview"></a>
+  <a href="docs/media/page.png"><img src="docs/media/page.png" width="248" alt="A webpage open in Searchz on a POCO phone"></a>
+  <a href="docs/media/tabs.png"><img src="docs/media/tabs.png" width="248" alt="Searchz tab grid with previews of three pages"></a>
+  <a href="docs/media/themes.png"><img src="docs/media/themes.png" width="248" alt="Themes settings with the live new-tab preview on POCO"></a>
 </p>
 
-[Watch the Android demo](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-demo.mp4) · [First-run setup](docs/media/onboarding.png)
+[Watch the Android demo](https://github.com/Titaniumses/Searchz/releases/download/v0.7.2/Searchz-demo.mp4) · [Appearance](docs/media/appearance.png) · [Privacy settings](docs/media/privacy.png)
+
+<a href="docs/media/settings.png"><img src="docs/media/settings.png" width="800" alt="Searchz Appearance and Privacy settings side by side, captured on POCO"></a>
 
 ## What it does
 
