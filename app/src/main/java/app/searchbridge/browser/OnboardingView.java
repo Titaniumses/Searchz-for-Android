@@ -2,7 +2,6 @@ package app.searchbridge.browser;
 
 import android.animation.ValueAnimator;
 import android.app.Activity;
-import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
@@ -39,6 +38,7 @@ import android.widget.TextView;
 
 import androidx.webkit.WebViewFeature;
 
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
 
@@ -53,7 +53,7 @@ final class OnboardingView extends FrameLayout {
     record Choices(boolean recordHistory, boolean dark, String searchEngine, boolean blockAds,
                    boolean blockThirdPartyCookies, boolean removeClickTrackers, boolean preferHttps,
                    AppSettings.Look look, AppSettings.Accent accent, boolean darkPages, boolean toolbarAtTop,
-                   boolean newTabsPrivate) { }
+                   boolean newTabsPrivate, PageRefreshRate pageRefreshRate) { }
 
     private enum Step {
         HISTORY(R.string.welcome_title), APPEARANCE(R.string.settings_appearance),
@@ -82,6 +82,7 @@ final class OnboardingView extends FrameLayout {
 
     private final Listener listener;
     private final LinearLayout column;
+    private final boolean chooseRefreshRate;
     private ScrollView scroll;
     private AppSettings.Chrome colors;
     private int accentInk, accentWash, page, animatedChoice;
@@ -91,6 +92,7 @@ final class OnboardingView extends FrameLayout {
     private boolean dark = true;
     private boolean darkPages = true;
     private boolean toolbarAtTop;
+    private PageRefreshRate pageRefreshRate;
     private boolean recordHistory;
     private String engine = BrowserData.DEFAULT_ENGINE;
     private boolean blockAds = true;
@@ -100,9 +102,12 @@ final class OnboardingView extends FrameLayout {
     private boolean newTabsPrivate;
     private boolean finished;
 
-    OnboardingView(Context context, Bundle restored, Listener listener) {
+    OnboardingView(Activity context, Bundle restored, Listener listener) {
         super(context);
         this.listener = listener;
+        List<PageRefreshRate> rates = PageRefreshRate.available(context);
+        chooseRefreshRate = rates.contains(PageRefreshRate.HZ_60) && rates.contains(PageRefreshRate.HZ_120);
+        pageRefreshRate = rates.contains(PageRefreshRate.HZ_120) ? PageRefreshRate.HZ_120 : PageRefreshRate.SYSTEM;
         restore(restored);
         column = new LinearLayout(context) {
             @Override protected void onMeasure(int width, int height) {
@@ -147,6 +152,7 @@ final class OnboardingView extends FrameLayout {
         state.putBoolean("dark", dark);
         state.putBoolean("dark_pages", darkPages);
         state.putBoolean("toolbar_at_top", toolbarAtTop);
+        state.putBoolean("use_60_hz", pageRefreshRate == PageRefreshRate.HZ_60);
         state.putInt("light_look", lightLook.ordinal());
         state.putInt("dark_look", darkLook.ordinal());
         state.putInt("accent", accent.ordinal());
@@ -166,6 +172,7 @@ final class OnboardingView extends FrameLayout {
         dark = state.getBoolean("dark", dark);
         darkPages = state.getBoolean("dark_pages", darkPages);
         toolbarAtTop = state.getBoolean("toolbar_at_top", toolbarAtTop);
+        if (chooseRefreshRate && state.getBoolean("use_60_hz")) pageRefreshRate = PageRefreshRate.HZ_60;
         lightLook = AppSettings.Look.values()[state.getInt("light_look", lightLook.ordinal())];
         darkLook = AppSettings.Look.values()[state.getInt("dark_look", darkLook.ordinal())];
         accent = AppSettings.Accent.values()[state.getInt("accent", accent.ordinal())];
@@ -186,7 +193,8 @@ final class OnboardingView extends FrameLayout {
         if (finished) return;
         finished = true;
         listener.finish(new Choices(recordHistory, dark, engine, blockAds, blockThirdPartyCookies,
-                removeClickTrackers, preferHttps, look(), accent, darkPages, toolbarAtTop, newTabsPrivate),
+                removeClickTrackers, preferHttps, look(), accent, darkPages, toolbarAtTop, newTabsPrivate,
+                pageRefreshRate),
                 setUpHandoff);
     }
 
@@ -296,6 +304,21 @@ final class OnboardingView extends FrameLayout {
         description(content, R.string.welcome_history_summary);
         check(content, R.string.privacy_record_history, R.string.welcome_history_detail,
                 recordHistory, checked -> recordHistory = checked);
+        if (chooseRefreshRate) {
+            section(content, R.string.settings_page_refresh_rate);
+            LinearLayout rates = segmentedRow();
+            option(rates, R.string.settings_refresh_rate_60, pageRefreshRate == PageRefreshRate.HZ_60,
+                    () -> choosePageRefreshRate(PageRefreshRate.HZ_60));
+            option(rates, R.string.settings_refresh_rate_120, pageRefreshRate == PageRefreshRate.HZ_120,
+                    () -> choosePageRefreshRate(PageRefreshRate.HZ_120));
+            add(content, rates, 0);
+        }
+    }
+
+    private void choosePageRefreshRate(PageRefreshRate rate) {
+        if (pageRefreshRate == rate) return;
+        pageRefreshRate = rate;
+        repaint(rate.label);
     }
 
     private void appearance(LinearLayout content) {

@@ -22,6 +22,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
@@ -101,6 +102,16 @@ final class SettingsView {
     private void fillGeneral(LinearLayout list) {
         section(list, R.string.settings_browser);
         add(list, action(R.string.settings_default_browser, R.string.settings_default_browser_detail, this::defaultBrowser));
+        List<PageRefreshRate> rates = PageRefreshRate.available(context);
+        if (rates.size() > 1) {
+            String[] labels = new String[rates.size()];
+            for (int i = 0; i < rates.size(); i++) labels[i] = context.getString(rates.get(i).label);
+            int current = Math.max(0, rates.indexOf(settings.pageRefreshRate));
+            add(list, picker(R.string.settings_page_refresh_rate, labels[current], labels, index -> {
+                settings.pageRefreshRate = rates.get(index);
+                saveGeneral();
+            }));
+        }
         section(list, R.string.downloads);
         add(list, toggle(R.string.settings_confirm_download, R.string.settings_confirm_download_detail,
                 settings.confirmDownloads, settings::setConfirmDownloads));

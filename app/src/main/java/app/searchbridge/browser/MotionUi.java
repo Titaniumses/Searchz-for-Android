@@ -4,8 +4,10 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.StateListAnimator;
 import android.animation.ValueAnimator;
+import android.graphics.Outline;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.animation.PathInterpolator;
 import android.transition.ChangeBounds;
 import android.transition.Fade;
@@ -38,6 +40,10 @@ final class MotionUi {
     }
 
     static void pageIn(View view, float dx, float dy, boolean panel) {
+        pageIn(view, dx, dy, panel, false);
+    }
+
+    static void pageIn(View view, float dx, float dy, boolean panel, boolean settingsTransition) {
         view.animate().cancel();
         if (!enabled()) {
             view.setAlpha(1f);
@@ -53,19 +59,47 @@ final class MotionUi {
         view.setTranslationY(dy);
         view.setScaleX(scale);
         view.setScaleY(scale);
+        long duration = settingsTransition ? 210 : 255;
+        if (panel) duration = settingsTransition ? 245 : 295;
         view.animate().alpha(1f).translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
-                .setStartDelay(0).setDuration(panel ? 245 : 210).setInterpolator(ARRIVE).start();
+                .setStartDelay(0).setDuration(duration).setInterpolator(ARRIVE).start();
     }
 
-    static void pageOut(View view, float dx, float dy, Runnable end) {
+    static void pageOut(View view, float dx, float dy, boolean settingsTransition, Runnable end) {
         view.animate().cancel();
         if (!enabled()) {
             end.run();
             return;
         }
         view.animate().alpha(0f).translationXBy(dx).translationYBy(dy)
-                .setStartDelay(0).setDuration(155).setInterpolator(LEAVE)
+                .setStartDelay(0).setDuration(settingsTransition ? 155 : 225).setInterpolator(LEAVE)
                 .withEndAction(end).start();
+    }
+
+    static void collapsePanel(View panel, View control, Runnable end) {
+        if (!enabled() || !control.isShown() || control.getWidth() == 0 || control.getHeight() == 0) {
+            pageOut(panel, 0, 0, true, end);
+            return;
+        }
+        panel.animate().cancel();
+        int[] from = new int[2];
+        int[] to = new int[2];
+        panel.getLocationOnScreen(from);
+        control.getLocationOnScreen(to);
+        float width = panel.getWidth();
+        float height = panel.getHeight();
+        float dx = to[0] + control.getWidth() / 2f - (from[0] + width * panel.getScaleX() / 2f);
+        float dy = to[1] + control.getHeight() / 2f - (from[1] + height * panel.getScaleY() / 2f);
+        float scale = Math.min(control.getWidth() / width, control.getHeight() / height);
+        float corner = 27f * panel.getResources().getDisplayMetrics().density;
+        panel.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), corner);
+            }
+        });
+        panel.setClipToOutline(true);
+        panel.animate().alpha(0f).scaleX(scale).scaleY(scale).translationXBy(dx).translationYBy(dy)
+                .setStartDelay(0).setDuration(245).setInterpolator(ARRIVE).withEndAction(end).start();
     }
 
     static void expand(ViewGroup container, View content, boolean expanded) {
@@ -88,7 +122,7 @@ final class MotionUi {
             return;
         }
         selected.setTranslationX(from);
-        selected.animate().translationX(to).setStartDelay(0).setDuration(220).setInterpolator(ARRIVE).start();
+        selected.animate().translationX(to).setStartDelay(0).setDuration(125).setInterpolator(ARRIVE).start();
     }
 
     static void press(View view) {

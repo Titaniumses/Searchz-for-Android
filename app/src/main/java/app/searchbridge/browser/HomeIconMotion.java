@@ -11,11 +11,11 @@ import android.view.animation.PathInterpolator;
 
 /** Brief, independent motion cues while the public homepage is visible. */
 final class HomeIconMotion {
-    private static final long FIRST_GLYPH_PAUSE = 610;
-    private static final long GLYPH_PAUSE = 11_000;
+    private static final long FIRST_GLYPH_PAUSE = 500;
+    private static final long GLYPH_PAUSE = 5_300;
     private static final long GLYPH_DURATION = 720;
-    private static final long FIRST_CONTOUR_PAUSE = 4_800;
-    private static final long CONTOUR_PAUSE = 18_000;
+    private static final long FIRST_CONTOUR_PAUSE = 3_400;
+    private static final long CONTOUR_PAUSE = 11_200;
     private static final long CONTOUR_DURATION = 820;
     private static final PathInterpolator MORPH = new PathInterpolator(.45f, 0f, .22f, 1f);
 

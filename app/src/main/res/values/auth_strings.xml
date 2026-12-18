@@ -1,0 +1,8 @@
+<resources>
+    <string name="auth_open_browser">Open in another browser</string>
+    <string name="auth_google_title">Continue with Google</string>
+    <string name="auth_google_description">Open the site in another browser and start sign-in there. Your session will stay in that browser.</string>
+    <string name="auth_google_blocked">To sign in with Google, choose Open in another browser from the page menu.</string>
+    <string name="auth_google_private">Google sign-in is unavailable in this private tab.</string>
+    <string name="auth_no_browser">No other browser is available.</string>
+</resources>

@@ -2,6 +2,10 @@
     <string name="settings_general">Основные</string>
     <string name="settings_appearance">Внешний вид</string>
     <string name="settings_general_summary">Браузер по умолчанию и загрузки</string>
+    <string name="settings_page_refresh_rate">Предпочтительная частота страниц</string>
+    <string name="settings_refresh_rate_system">Как в Android</string>
+    <string name="settings_refresh_rate_60">60 Гц</string>
+    <string name="settings_refresh_rate_120">120 Гц</string>
     <string name="settings_appearance_summary">Тема, цвет и расположение элементов</string>
     <string name="settings_browser">Браузер</string>
     <string name="settings_default_browser">Открывать ссылки из других приложений</string>

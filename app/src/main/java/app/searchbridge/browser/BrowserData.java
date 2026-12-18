@@ -279,6 +279,16 @@ final class BrowserData {
         return tab;
     }
 
+    void selectStartTabInCurrentSpace() {
+        for (Tab tab : tabs) {
+            if (inSpace(tab, currentSpace, false) && !tab.pinned && tab.url.isEmpty()) {
+                select(tab);
+                return;
+            }
+        }
+        add("", true);
+    }
+
     void close(Tab tab) {
         if (removeTab(tab) && !tab.privateTab) save();
     }

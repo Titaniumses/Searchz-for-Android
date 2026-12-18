@@ -6,8 +6,13 @@
     <string name="page_no_app">Нет приложения для открытия этой ссылки.</string>
     <string name="page_load_error">Не удалось загрузить страницу.</string>
     <string name="page_renderer_error">Страница перестала отвечать. Попробуйте обновить её.</string>
-    <string name="page_open_in_tab">Открыть в новой вкладке</string>
+    <string name="page_open_in_tab">Открыть ссылку в новой вкладке</string>
     <string name="page_copy_link">Скопировать ссылку</string>
+    <string name="page_open_image_in_tab">Открыть изображение в новой вкладке</string>
+    <string name="page_copy_image_address">Скопировать адрес изображения</string>
+    <string name="page_download_image">Скачать изображение</string>
+    <string name="page_download_image_prompt">Скачать это изображение?</string>
+    <string name="page_image_saved">Изображение сохранено в загрузки</string>
     <string name="page_confirm_external">Открыть ссылку в другом приложении?</string>
     <string name="page_open_external">Открыть</string>
     <string name="page_private_unavailable">Обновите Android System WebView, чтобы пользоваться приватными вкладками.</string>

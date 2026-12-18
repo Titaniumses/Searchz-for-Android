@@ -14,6 +14,8 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PersistableBundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -57,11 +59,15 @@ final class PageEngine {
     interface Listener {
         void changed(BrowserData.Tab tab, boolean historyCommit);
         void progress(BrowserData.Tab tab, int percent);
+        void pageScrolled(BrowserData.Tab tab);
         void openTab(String url);
-        void linkMenu(String host, Runnable open, Runnable copy);
+        void pageContextMenu(String host, ContextTarget link, ContextTarget image);
         void message(String text);
         void download(String url, String userAgent, String disposition, String mimeType);
+        void downloadImage(String url, String userAgent);
     }
+
+    record ContextTarget(Runnable open, Runnable copy, Runnable download) { }
 
     private static boolean timersSuspended;
     private static final Pattern CHROMIUM_VERSION = Pattern.compile("Chrome/([0-9.]+)");
@@ -79,6 +85,7 @@ final class PageEngine {
         boolean desktop;
         int navigation;
         int document;
+        int googlePromptDocument = -1;
 
         Page(BrowserData.Tab tab) {
             this.tab = tab;
@@ -107,6 +114,7 @@ final class PageEngine {
     private boolean removeClickIds;
     private boolean upgradeHttp;
     private boolean clearingSites;
+    private int contextRequest;
     private int textZoom = 100;
     private String desktopUserAgent;
     private String readerScript;
@@ -162,6 +170,11 @@ final class PageEngine {
         if (tab == null || tab.privateTab || tab != active) return null;
         Page page = current();
         return page != null && page.view != null && tab.url.equals(page.displayedUrl) ? page.view : null;
+    }
+
+    int previewRevision(BrowserData.Tab tab) {
+        Page page = current();
+        return page != null && page.tab == tab ? page.document : -1;
     }
 
     void show(BrowserData.Tab tab) {
@@ -232,13 +245,23 @@ final class PageEngine {
     }
 
     void close(BrowserData.Tab tab) {
+        discardPage(tab);
+        if (tab.privateTab) privateProfiles.close(tab);
+        if (tab == active) active = null;
+    }
+
+    void returnToStart(BrowserData.Tab tab) {
+        discardPage(tab);
+        tab.url = "";
+        tab.title = "";
+    }
+
+    private void discardPage(BrowserData.Tab tab) {
         Page removed = pages.remove(tab);
         if (removed != null) {
             if (removed.view != null) removed.view.stopLoading();
             release(removed, false);
         }
-        if (tab.privateTab) privateProfiles.close(tab);
-        if (tab == active) active = null;
     }
 
     void destroy() {
@@ -440,7 +463,8 @@ final class PageEngine {
     }
 
     String prepareNavigation(String url, boolean privateTab) {
-        return NavigationPrivacy.prepare(url, privateTab || removeClickIds, upgradeHttp);
+        return NavigationPrivacy.prepare(BrowserAuthentication.pageAddress(url),
+                privateTab || removeClickIds, upgradeHttp);
     }
 
     boolean removesClickIds() {
@@ -681,6 +705,11 @@ final class PageEngine {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 view.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
             }
+        } else {
+            BrowserAuthentication.enablePasskeys(context, settings);
+            view.setOnScrollChangeListener((source, x, y, oldX, oldY) -> {
+                if (page.tab == active && pagePanelVisible) listener.pageScrolled(page.tab);
+            });
         }
         applyCookiePolicy(page);
 
@@ -706,7 +735,7 @@ final class PageEngine {
                 else listener.download(url, agent, disposition, mime);
             }
         });
-        view.setOnLongClickListener(item -> linkOptions(page, view));
+        view.setOnLongClickListener(item -> contextOptions(page, view));
         if (paused || page.tab != active) view.onPause();
         return true;
     }
@@ -723,30 +752,84 @@ final class PageEngine {
         }
     }
 
-    private boolean linkOptions(Page page, WebView view) {
+    private boolean contextOptions(Page page, WebView view) {
         if (!acceptsPageAction(page, view)) return false;
+        int request = ++contextRequest;
         WebView.HitTestResult result = view.getHitTestResult();
-        if (result == null || result.getType() != WebView.HitTestResult.SRC_ANCHOR_TYPE ||
-                !isWeb(result.getExtra())) return false;
-        String url = result.getExtra();
         String source = view.getUrl();
-        if (!isWeb(source)) return false;
+        if (result == null || !isWeb(source)) return false;
+        int type = result.getType();
+        String extra = result.getExtra();
         int document = page.document;
-        listener.linkMenu(host(Uri.parse(url)), () -> {
-            if (isCurrentDocument(page, view, source, document)) listener.openTab(url);
-        }, () -> {
-            if (!isCurrentDocument(page, view, source, document)) return;
-            ClipboardManager clipboard = context.getSystemService(ClipboardManager.class);
-            if (clipboard == null) return;
-            ClipData clip = ClipData.newPlainText("Link", url);
-            if (page.tab.privateTab && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                PersistableBundle hint = new PersistableBundle();
-                hint.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
-                clip.getDescription().setExtras(hint);
-            }
-            clipboard.setPrimaryClip(clip);
-        });
+        if (type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+            // For a linked image, getExtra() is its source. WebView supplies the href separately.
+            Handler hit = new Handler(Looper.getMainLooper(), reply -> {
+                Bundle data = reply.getData();
+                String image = data.getString("src");
+                boolean sameHit = extra == null || image == null || extra.equals(image);
+                String link = sameHit ? data.getString("url") : null;
+                if (!sameHit || isWeb(extra)) image = extra;
+                showContextOptions(page, view, source, document, request, link, image);
+                return true;
+            });
+            view.requestFocusNodeHref(hit.obtainMessage());
+            return true;
+        }
+        if (!isWeb(extra)) return false;
+        if (type == WebView.HitTestResult.IMAGE_TYPE) {
+            showContextOptions(page, view, source, document, request, null, extra);
+        } else if (type == WebView.HitTestResult.SRC_ANCHOR_TYPE) {
+            showContextOptions(page, view, source, document, request, extra, null);
+        } else {
+            return false;
+        }
         return true;
+    }
+
+    private void showContextOptions(Page page, WebView view, String source, int document, int request,
+                                    String linkUrl, String imageUrl) {
+        if (!isContextCurrent(page, view, source, document, request)) return;
+        boolean hasImage = isWeb(imageUrl);
+        boolean hasLink = isWeb(linkUrl) && (!hasImage || !linkUrl.equals(imageUrl));
+        if (!hasImage && !hasLink) return;
+        ContextTarget link = hasLink ? contextTarget(page, view, source, document, request, linkUrl, false) : null;
+        ContextTarget image = hasImage ? contextTarget(page, view, source, document, request, imageUrl, true) : null;
+        listener.pageContextMenu(host(Uri.parse(hasLink ? linkUrl : imageUrl)), link, image);
+    }
+
+    private ContextTarget contextTarget(Page page, WebView view, String source, int document, int request,
+                                        String url, boolean image) {
+        Runnable open = () -> {
+            if (isContextCurrent(page, view, source, document, request)) listener.openTab(url);
+        };
+        Runnable copy = () -> {
+            if (isContextCurrent(page, view, source, document, request)) {
+                copyContextAddress(page, url, image);
+            }
+        };
+        Runnable download = image && !page.tab.privateTab ? () -> {
+            if (isContextCurrent(page, view, source, document, request)) {
+                listener.downloadImage(url, view.getSettings().getUserAgentString());
+            }
+        } : null;
+        return new ContextTarget(open, copy, download);
+    }
+
+    private boolean isContextCurrent(Page page, WebView view, String source, int document, int request) {
+        return request == contextRequest && isCurrentDocument(page, view, source, document);
+    }
+
+    private void copyContextAddress(Page page, String url, boolean image) {
+        ClipboardManager clipboard = context.getSystemService(ClipboardManager.class);
+        if (clipboard == null) return;
+        String label = context.getString(image ? R.string.page_copy_image_address : R.string.page_copy_link);
+        ClipData clip = ClipData.newPlainText(label, url);
+        if (page.tab.privateTab && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            PersistableBundle hint = new PersistableBundle();
+            hint.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+            clip.getDescription().setExtras(hint);
+        }
+        clipboard.setPrimaryClip(clip);
     }
 
     private boolean acceptsPageAction(Page page, WebView view) {
@@ -755,7 +838,7 @@ final class PageEngine {
     }
 
     private boolean isCurrentDocument(Page page, WebView view, String url, int document) {
-        return acceptsPageAction(page, view) && page.document == document && url.equals(view.getUrl());
+        return acceptsPageAction(page, view) && page.document == document && Objects.equals(url, view.getUrl());
     }
 
     private void invalidatePageActions(Page page) {
@@ -795,8 +878,72 @@ final class PageEngine {
                     } catch (ActivityNotFoundException | SecurityException ignored) {
                         message(R.string.page_no_app);
                     }
-                })
-                .create();
+                }).create();
+        showExternalPrompt(prompt);
+    }
+
+    void openInAnotherBrowser() {
+        Page page = current();
+        if (page == null || page.view == null || page.tab.privateTab || !acceptsPageAction(page, page.view)) return;
+        String displayed = displayedUrl(page.tab);
+        if (!isWeb(displayed)) return;
+        Uri address = Uri.parse(displayed);
+        chooseExternalBrowser(page, page.view, BrowserAuthentication.isGoogleAccounts(address)
+                ? BrowserAuthentication.GOOGLE_ACCOUNTS : address);
+    }
+
+    private void offerGoogleSignIn(Page page, WebView view) {
+        if (externalPrompt != null || !acceptsPageAction(page, view)
+                || page.googlePromptDocument == page.document) return;
+        page.googlePromptDocument = page.document;
+        if (page.tab.privateTab) {
+            message(R.string.auth_google_private);
+            return;
+        }
+        String source = view.getUrl();
+        int document = page.document;
+        Uri website = isWeb(page.displayedUrl) ? Uri.parse(page.displayedUrl) : BrowserAuthentication.GOOGLE_ACCOUNTS;
+        // Restart on the relying party's page instead of forwarding its OAuth request or callback.
+        Uri address = BrowserAuthentication.isGoogleAccounts(website) ? BrowserAuthentication.GOOGLE_ACCOUNTS : website;
+        AlertDialog prompt = new AlertDialog.Builder(context)
+                .setTitle(R.string.auth_google_title)
+                .setMessage(R.string.auth_google_description)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.auth_open_browser, (dialog, button) -> {
+                    if (!isCurrentDocument(page, view, source, document)) return;
+                    dismissExternalPrompt();
+                    chooseExternalBrowser(page, view, address);
+                }).create();
+        showExternalPrompt(prompt);
+    }
+
+    private void chooseExternalBrowser(Page page, WebView view, Uri address) {
+        if (externalPrompt != null || !acceptsPageAction(page, view)) return;
+        var browsers = BrowserAuthentication.browsers(context, address);
+        if (browsers.isEmpty()) {
+            message(R.string.auth_no_browser);
+            return;
+        }
+        String source = view.getUrl();
+        int document = page.document;
+        CharSequence[] labels = browsers.stream().map(BrowserAuthentication.Browser::label)
+                .toArray(CharSequence[]::new);
+        AlertDialog prompt = new AlertDialog.Builder(context)
+                .setTitle(R.string.auth_open_browser)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setItems(labels, (dialog, choice) -> {
+                    if (!isCurrentDocument(page, view, source, document)) return;
+                    try {
+                        context.startActivity(BrowserAuthentication.webIntent(address)
+                                .setComponent(browsers.get(choice).component()));
+                    } catch (ActivityNotFoundException | SecurityException ignored) {
+                        message(R.string.auth_no_browser);
+                    }
+                }).create();
+        showExternalPrompt(prompt);
+    }
+
+    private void showExternalPrompt(AlertDialog prompt) {
         externalPrompt = prompt;
         prompt.setOnDismissListener(dialog -> {
             if (externalPrompt == prompt) externalPrompt = null;
@@ -825,6 +972,10 @@ final class PageEngine {
                 if (request.isForMainFrame()) {
                     String requested = url.toString();
                     if (!BrowserData.isPage(requested)) return true;
+                    if (BrowserAuthentication.isGoogleAccounts(url)) {
+                        offerGoogleSignIn(page, view);
+                        return true;
+                    }
                     if ("GET".equals(request.getMethod())) {
                         String destination = NavigationPrivacy.prepare(requested,
                                 page.tab.privateTab || removeClickIds, upgradeHttp && !request.isRedirect());
@@ -850,7 +1001,11 @@ final class PageEngine {
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
             if (request.isForMainFrame()) {
-                return isWeb(url.toString()) ? null : emptyResponse(403, "Forbidden");
+                if (!isWeb(url.toString())) return emptyResponse(403, "Forbidden");
+                if (!BrowserAuthentication.isGoogleAccounts(url)) return null;
+                int text = page.tab.privateTab ? R.string.auth_google_private : R.string.auth_google_blocked;
+                return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", Collections.emptyMap(),
+                        new ByteArrayInputStream(context.getString(text).getBytes(StandardCharsets.UTF_8)));
             }
             String top = page.documentHost;
             String scheme = url.getScheme();
@@ -865,6 +1020,7 @@ final class PageEngine {
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
             if (page.view != view || !isWeb(url)) return;
             invalidatePageActions(page);
+            url = BrowserAuthentication.pageAddress(url);
             page.documentHost = host(Uri.parse(url));
             page.failedUrl = "";
             page.reading = false;
@@ -875,6 +1031,7 @@ final class PageEngine {
         @Override
         public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
             if (page.view != view || !isWeb(url)) return;
+            url = BrowserAuthentication.pageAddress(url);
             boolean sameDocument = view.getProgress() == 100 && !url.equals(page.tab.url);
             if (sameDocument && NavigationPrivacy.sameOrigin(url, page.displayedUrl)) page.displayedUrl = url;
             page.tab.url = url;
@@ -885,13 +1042,14 @@ final class PageEngine {
         @Override
         public void onPageCommitVisible(WebView view, String url) {
             if (page.view != view || !isWeb(url)) return;
-            page.displayedUrl = url;
+            page.displayedUrl = BrowserAuthentication.pageAddress(url);
             listener.changed(page.tab, false);
         }
 
         @Override
         public void onPageFinished(WebView view, String url) {
             if (page.view != view || !isWeb(url) || !url.equals(view.getUrl()) || url.equals(page.failedUrl)) return;
+            if (BrowserAuthentication.isGoogleAccounts(Uri.parse(url))) return;
             page.tab.url = url;
             String title = view.getTitle();
             if (title != null && !title.isEmpty()) page.tab.title = BrowserData.pageTitle(title);

@@ -90,13 +90,7 @@ final class Glyph extends View {
                 rect.set(-4, -7, 4, 2);
                 canvas.drawRoundRect(rect, 1.6f, 1.6f, ink);
             }
-            case "private" -> {
-                rect.set(-6.5f, -1, 6.5f, 8);
-                canvas.drawRoundRect(rect, 2.4f, 2.4f, ink);
-                rect.set(-4, -7.5f, 4, 0);
-                canvas.drawArc(rect, 180, 180, false, ink);
-                canvas.drawLine(0, 2, 0, 4.5f, ink);
-            }
+            case "private" -> drawLock(canvas, rect, ink);
             case "http" -> {
                 canvas.drawLine(0, -7, -8, 7, ink);
                 canvas.drawLine(0, -7, 8, 7, ink);
@@ -211,6 +205,14 @@ final class Glyph extends View {
             }
         }
         canvas.restore();
+    }
+
+    static void drawLock(Canvas canvas, RectF rect, Paint ink) {
+        rect.set(-6.5f, -1, 6.5f, 8);
+        canvas.drawRoundRect(rect, 2.4f, 2.4f, ink);
+        rect.set(-4, -7.5f, 4, 0);
+        canvas.drawArc(rect, 180, 180, false, ink);
+        canvas.drawLine(0, 2, 0, 4.5f, ink);
     }
 
     private void drawTabsAction(Canvas canvas) {

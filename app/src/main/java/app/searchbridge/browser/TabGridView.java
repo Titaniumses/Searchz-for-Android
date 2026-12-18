@@ -9,6 +9,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -21,6 +22,7 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -30,7 +32,10 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.core.graphics.Insets;
 import androidx.core.view.OneShotPreDrawListener;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -47,15 +52,21 @@ final class TabGridView extends LinearLayout {
     private static final Object SELECTION_CHANGED = new Object();
 
     interface Actions {
-        void open(BrowserData.Tab tab);
-        void close(BrowserData.Tab tab);
-        void menu(BrowserData.Tab tab, View anchor);
+        View emptyState();
+        void open(TabGridView source, BrowserData.Tab tab);
+        void close(TabGridView source, BrowserData.Tab tab);
+        void menu(TabGridView source, BrowserData.Tab tab, View anchor);
+        void switchGroup(TabGridView source, boolean secret);
     }
 
     private final SettingsView.Palette palette;
     private final TabPreviews previews;
     private final Actions actions;
+    private final View spaceSelector;
     private final LinearLayout searchBar;
+    private final boolean privateGroup;
+    private final int searchTravel;
+    private boolean foreground = true, parked;
     private final EditText search;
     private final Glyph clearQuery;
     private final FrameLayout results;
@@ -67,15 +78,30 @@ final class TabGridView extends LinearLayout {
     private View noTabs;
     private boolean compact;
     private boolean cancelingSwipe;
+    private final int touchSlop;
+    private final int[] windowPosition = new int[2];
+    private float swipeStartX, swipeStartY;
+    private boolean swipeFromBlank, swipeFromEmptyAction, swipeRejected, horizontalSwipe;
 
     TabGridView(Activity host, List<BrowserData.Tab> tabs, BrowserData.Tab active,
-                SettingsView.Palette palette, TabPreviews previews, Actions actions) {
+                SettingsView.Palette palette, TabPreviews previews,
+                View spaceSelector, boolean privateGroup, Actions actions) {
         super(host);
         this.palette = palette;
         this.previews = previews;
         this.actions = actions;
+        this.privateGroup = privateGroup;
+        touchSlop = ViewConfiguration.get(host).getScaledTouchSlop();
         setOrientation(VERTICAL);
         setFocusableInTouchMode(true);
+
+        this.spaceSelector = spaceSelector;
+        LinearLayout.LayoutParams spaces = new LinearLayout.LayoutParams(MATCH_PARENT, dp(44));
+        spaces.bottomMargin = dp(4);
+        addView(spaceSelector, spaces);
+        searchTravel = dp(4) + spaces.height + spaces.bottomMargin - dp(12);
+        setPadding(0, dp(privateGroup ? 12 : 4), 0, 0);
+        spaceSelector.setVisibility(privateGroup ? GONE : VISIBLE);
 
         searchBar = new LinearLayout(host);
         searchBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -153,7 +179,7 @@ final class TabGridView extends LinearLayout {
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence value, int start, int before, int count) {
-                refresh(true);
+                if (foreground && !parked) refresh(true);
             }
             @Override public void afterTextChanged(Editable value) { }
         });
@@ -186,9 +212,135 @@ final class TabGridView extends LinearLayout {
         grid.requestLayout();
     }
 
-    void setEmptyState(View view) {
-        noTabs = view;
-        results.addView(noTabs, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+    void setForegroundGroup(boolean active) {
+        foreground = active;
+        setImportantForAccessibility(active ? IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                : IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        if (!active) {
+            endGroupSwipe();
+            dismissSearch();
+            // Reset on departure, including when a second tap reverses the slide
+            // before park() has a chance to detach the outgoing group.
+            if (search.length() != 0) {
+                search.setText("");
+                clearQuery.setVisibility(INVISIBLE);
+            }
+            grid.stopScroll();
+            if (grid.getItemAnimator() != null) grid.getItemAnimator().endAnimations();
+        }
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            endGroupSwipe();
+            swipeStartX = event.getX();
+            swipeStartY = event.getY();
+            if (foreground && isInSwipeArea(event)) {
+                swipeFromEmptyAction = noTabs != null && hitsControl(noTabs,
+                        swipeStartX - results.getX() - noTabs.getX(),
+                        swipeStartY - results.getY() - noTabs.getY());
+                swipeFromBlank = !swipeFromEmptyAction;
+            }
+        } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            swipeRejected = true;
+        } else if ((action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP && swipeFromEmptyAction)
+                && (swipeFromBlank || swipeFromEmptyAction) && !swipeRejected && !horizontalSwipe) {
+            float dx = Math.abs(event.getX() - swipeStartX);
+            float dy = Math.abs(event.getY() - swipeStartY);
+            // Cancel a click if the finger drags across the wide empty-state action.
+            if (dx > touchSlop && dx > 1.25f * dy) horizontalSwipe = true;
+            else if (dy > touchSlop) swipeRejected = true;
+        }
+
+        boolean handleSwipe = swipeFromBlank || horizontalSwipe;
+        boolean handled = super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            float distance = event.getX() - swipeStartX;
+            boolean towardsPrivate = (distance < 0) != (getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+            boolean switchGroup = action == MotionEvent.ACTION_UP && foreground && swipeFromBlank
+                    && horizontalSwipe && !swipeRejected
+                    && Math.abs(distance) >= Math.max(dp(48), touchSlop * 3)
+                    && Math.abs(distance) > Math.abs(event.getY() - swipeStartY)
+                    && towardsPrivate != privateGroup;
+            endGroupSwipe();
+            if (switchGroup) actions.switchGroup(this, towardsPrivate);
+        }
+        return handled || handleSwipe;
+    }
+
+    @Override public boolean onInterceptTouchEvent(MotionEvent event) {
+        return !foreground || horizontalSwipe || super.onInterceptTouchEvent(event);
+    }
+
+    private void endGroupSwipe() {
+        swipeFromBlank = swipeFromEmptyAction = swipeRejected = horizontalSwipe = false;
+    }
+
+    private boolean isInSwipeArea(MotionEvent event) {
+        float x = event.getX() - results.getX();
+        float y = event.getY() - results.getY();
+        if (x < 0 || y < 0 || x >= results.getWidth() || y >= results.getHeight()) return false;
+        if (grid.findChildViewUnder(x - grid.getX(), y - grid.getY()) != null) return false;
+
+        // Leave the system Back gesture its own area even when the grid stretches edge to edge.
+        View root = getRootView();
+        root.getLocationOnScreen(windowPosition);
+        float windowX = event.getRawX() - windowPosition[0];
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(this);
+        Insets gestures = insets == null ? Insets.NONE : insets.getInsets(WindowInsetsCompat.Type.systemGestures());
+        int leftEdge = Math.max(dp(16), gestures.left);
+        int rightEdge = Math.max(dp(16), gestures.right);
+        return windowX >= leftEdge && windowX < root.getWidth() - rightEdge;
+    }
+
+    private static boolean hitsControl(View view, float x, float y) {
+        if (view.getVisibility() != VISIBLE || x < 0 || y < 0 || x >= view.getWidth() || y >= view.getHeight()) {
+            return false;
+        }
+        if (view.isClickable() || view.isLongClickable()) return true;
+        if (view instanceof ViewGroup parent) {
+            float contentX = x + parent.getScrollX();
+            float contentY = y + parent.getScrollY();
+            for (int i = 0; i < parent.getChildCount(); i++) {
+                View child = parent.getChildAt(i);
+                if (hitsControl(child, contentX - child.getX(), contentY - child.getY())) return true;
+            }
+        }
+        return false;
+    }
+
+    boolean hasTabs() {
+        return !source.isEmpty();
+    }
+
+    // Only the two live result containers move. The selected search field tracks the
+    // space row independently. Neither card contents nor layout change on each frame.
+    void slide(float privateAmount, float width, boolean bothSearchable) {
+        float offset = (privateGroup ? 1f : 0f) - privateAmount;
+        results.setTranslationX(width * offset);
+        searchBar.setTranslationY(searchTravel * offset);
+        searchBar.setAlpha(bothSearchable ? (foreground ? 1f : 0f) : 1f - Math.abs(offset));
+        if (!privateGroup) {
+            spaceSelector.setTranslationY(-dp(16) * privateAmount);
+            spaceSelector.setAlpha(Math.max(0f, 1f - 1.5f * privateAmount));
+        }
+    }
+
+    // Keep an empty, detached layout for the next switch, without retaining listings,
+    // a search query or private titles. Recycling also invalidates pending search diffs.
+    void park() {
+        parked = true;
+        grid.swapAdapter(null, true);
+        cards.submitList(null);
+        source.clear();
+    }
+
+    void restoreGroup(List<BrowserData.Tab> tabs, BrowserData.Tab current) {
+        parked = false;
+        setTabs(tabs, current);
+        grid.swapAdapter(cards, true);
+        grid.scrollToPosition(0);
         updateEmpty();
     }
 
@@ -196,8 +348,36 @@ final class TabGridView extends LinearLayout {
         cards.notifyItemRangeChanged(0, cards.getItemCount(), PREVIEW_CHANGED);
     }
 
+    View visiblePreview(BrowserData.Tab tab) {
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View child = grid.getChildAt(i);
+            if (child instanceof TabCard card && card.tab == tab && card.getAlpha() == 1f) {
+                return card.preview;
+            }
+        }
+        return null;
+    }
+
+    void revealForTransition(BrowserData.Tab tab) {
+        List<Tile> tiles = cards.getCurrentList();
+        for (int i = 0; i < tiles.size(); i++) {
+            if (tiles.get(i).tab == tab) {
+                grid.scrollToPosition(i);
+                return;
+            }
+        }
+    }
+
     String query() {
         return search.getText().toString();
+    }
+
+    boolean hasActiveSearch() {
+        return search.hasFocus() || search.length() != 0;
+    }
+
+    View searchSurface() {
+        return searchBar;
     }
 
     void setQuery(String value) {
@@ -208,13 +388,22 @@ final class TabGridView extends LinearLayout {
     }
 
     boolean dismissSearch() {
+        return dismissSearch(true);
+    }
+
+    View focusedSearch() {
+        return search.hasFocus() ? search : null;
+    }
+
+    boolean dismissSearch(boolean hideKeyboard) {
         if (!search.hasFocus()) return false;
-        hideSearchKeyboard();
+        if (hideKeyboard) hideSearchKeyboard();
         requestFocus();
         return true;
     }
 
     @Override protected void onDetachedFromWindow() {
+        endGroupSwipe();
         if (search.hasFocus()) {
             hideSearchKeyboard();
             search.clearFocus();
@@ -254,9 +443,14 @@ final class TabGridView extends LinearLayout {
     }
 
     private void updateEmpty() {
+        if (parked) return;
         boolean noSource = source.isEmpty();
         boolean noMatches = cards.getCurrentList().isEmpty();
         empty.setVisibility(!noSource && noMatches ? VISIBLE : GONE);
+        if (noSource && noMatches && noTabs == null) {
+            noTabs = actions.emptyState();
+            results.addView(noTabs, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+        }
         if (noTabs != null) noTabs.setVisibility(noSource && noMatches ? VISIBLE : GONE);
         if (noSource && noMatches) {
             dismissSearch();
@@ -325,6 +519,10 @@ final class TabGridView extends LinearLayout {
     private final class Swipe extends ItemTouchHelper.SimpleCallback {
         Swipe() { super(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT); }
 
+        @Override public int getSwipeDirs(RecyclerView parent, RecyclerView.ViewHolder holder) {
+            return swipeFromBlank ? 0 : super.getSwipeDirs(parent, holder);
+        }
+
         @Override public boolean onMove(RecyclerView parent, RecyclerView.ViewHolder moving,
                                         RecyclerView.ViewHolder target) { return false; }
 
@@ -355,7 +553,7 @@ final class TabGridView extends LinearLayout {
 
         @Override public void onSwiped(RecyclerView.ViewHolder holder, int direction) {
             BrowserData.Tab tab = ((Card) holder).view.tab;
-            if (tab != null && isAttachedToWindow()) actions.close(tab);
+            if (tab != null && isAttachedToWindow()) actions.close(TabGridView.this, tab);
         }
     }
 
@@ -379,7 +577,7 @@ final class TabGridView extends LinearLayout {
             setFocusable(true);
             setClipToOutline(true);
             setOnClickListener(view -> {
-                if (tab != null) actions.open(tab);
+                if (tab != null) actions.open(TabGridView.this, tab);
             });
             MotionUi.press(this);
 
@@ -395,9 +593,31 @@ final class TabGridView extends LinearLayout {
             preview = panel;
             panel.setClipToOutline(true);
 
-            image = new ImageView(getContext());
+            image = new ImageView(getContext()) {
+                private final Matrix crop = new Matrix();
+
+                @Override public void setImageBitmap(Bitmap bitmap) {
+                    super.setImageBitmap(bitmap);
+                    updateCrop();
+                }
+
+                @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+                    super.onSizeChanged(width, height, oldWidth, oldHeight);
+                    updateCrop();
+                }
+
+                private void updateCrop() {
+                    if (getDrawable() == null || getWidth() == 0 || getHeight() == 0) return;
+                    int sourceWidth = getDrawable().getIntrinsicWidth();
+                    int sourceHeight = getDrawable().getIntrinsicHeight();
+                    float scale = Math.max((float) getWidth() / sourceWidth, (float) getHeight() / sourceHeight);
+                    crop.setScale(scale, scale);
+                    crop.postTranslate((getWidth() - sourceWidth * scale) / 2f, 0f);
+                    setImageMatrix(crop);
+                }
+            };
             image.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            image.setScaleType(ImageView.ScaleType.MATRIX);
             panel.addView(image, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
 
             placeholder = new Glyph(getContext(), "search", palette.accent());
@@ -432,7 +652,7 @@ final class TabGridView extends LinearLayout {
             header.addView(labels, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
             close = icon("close", R.string.close_tab, palette.muted());
             close.setOnClickListener(view -> {
-                if (tab != null) actions.close(tab);
+                if (tab != null) actions.close(TabGridView.this, tab);
             });
             header.addView(close, dp(48), dp(48));
             addView(header, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
@@ -441,7 +661,7 @@ final class TabGridView extends LinearLayout {
             more.setBackground(new RippleDrawable(ColorStateList.valueOf(palette.ripple()),
                     null, shape(Color.WHITE, 15, 0)));
             more.setOnClickListener(view -> {
-                if (tab != null) actions.menu(tab, view);
+                if (tab != null) actions.menu(TabGridView.this, tab, view);
             });
             View moreBase = new View(getContext());
             moreBase.setBackground(shape(palette.surface(), 10, palette.line()));
@@ -453,13 +673,15 @@ final class TabGridView extends LinearLayout {
             addView(panel, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
             setOnLongClickListener(view -> {
                 if (tab == null) return false;
-                actions.menu(tab, more);
+                actions.menu(TabGridView.this, tab, more);
                 return true;
             });
         }
 
         void bind(Tile tile) {
+            if (tab != tile.tab) preview.setAlpha(1f);
             tab = tile.tab;
+            preview.setTag(tab);
             bindSelection(tile.selected);
 
             String displayTitle = tile.title;
@@ -502,6 +724,8 @@ final class TabGridView extends LinearLayout {
 
         void clear() {
             tab = null;
+            preview.setTag(null);
+            preview.setAlpha(1f);
             image.setImageDrawable(null);
             setContentDescription(null);
             title.setText(null);

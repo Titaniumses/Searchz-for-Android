@@ -12,8 +12,8 @@ import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.Button;
 import android.widget.TextView;
 
-/** A clickable speech bubble whose tip follows the search button. */
-final class HomeSearchHint extends TextView {
+/** A clickable speech bubble with a pointer that can follow an anchor. */
+final class HintBubble extends TextView {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path outline = new Path();
     private final Path triangle = new Path();
@@ -24,12 +24,12 @@ final class HomeSearchHint extends TextView {
     private float pointerCenter = Float.NaN;
     private ObjectAnimator nudge;
 
-    HomeSearchHint(Context context, int surface, int line, int ink, int ripple, Runnable openSearch) {
+    HintBubble(Context context, int message, int surface, int line, int ink, int ripple, Runnable action) {
         super(context);
         this.surface = surface;
         this.line = line;
         this.ripple = ripple;
-        setText(R.string.home_search_hint);
+        setText(message);
         setTextSize(15);
         setTextColor(ink);
         setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -37,12 +37,12 @@ final class HomeSearchHint extends TextView {
         setMinimumHeight(dp(56));
         setMaxWidth(dp(290));
         setFocusable(true);
-        setOnClickListener(view -> openSearch.run());
+        setOnClickListener(view -> action.run());
         updatePadding();
         MotionUi.press(this);
     }
 
-    /** True when the magnifier is below this view. */
+    /** True when the anchor is below this view. */
     void setPointerBelow(boolean below) {
         if (pointerBelow == below) return;
         pointerBelow = below;

@@ -12,12 +12,15 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
@@ -26,6 +29,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -34,6 +38,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.animation.PathInterpolator;
@@ -51,6 +56,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.core.view.OneShotPreDrawListener;
+import androidx.core.view.ViewCompat;
 
 import java.util.List;
 import java.util.Map;
@@ -62,6 +68,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     private static final int WRAP = LinearLayout.LayoutParams.WRAP_CONTENT;
     private static final long HANDOFF_POLL_MILLIS = 18000;
     private static final long IME_START_TIMEOUT = 420;
+    private static final PathInterpolator GROUP_SLIDE = new PathInterpolator(.25f, .10f, .22f, 1f);
     private static final PathInterpolator SEARCH_MOTION = new PathInterpolator(.2f, .8f, .2f, 1f);
     private enum Panel { PAGE, TABS, BOOKMARKS, HISTORY, SETTINGS }
     private enum Backdrop { HOME, PRIVATE_HOME, PAGE, PANEL }
@@ -69,6 +76,9 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     private record Retained(BrowserData data, PrivateProfiles privateProfiles,
                             Map<BrowserData.Tab, Bundle> tabStates, MacHandoff.Result pendingHandoff,
                             long pendingUntil, boolean automaticHandoff, String ignoredMacPage) { }
+
+    private record NewTabOrigin(View control, RectF bounds) { }
+    private record GridFrame(BrowserData.Tab tab, Bitmap bitmap) { }
 
     private BrowserData data;
     private AppSettings settings;
@@ -87,7 +97,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     private final ColorDrawable windowBackdrop = new ColorDrawable();
     private LinearLayout shell;
     private FrameLayout stage, landing, web, sheet, suggestions, dockControls, progressTrack;
-    private FrameLayout locationSlot;
+    private FrameLayout dockSlot, locationSlot;
     private ScrollView suggestionScroll;
     private LinearLayout suggestionList;
     private List<BrowserData.Entry> shownSuggestions = java.util.Collections.emptyList();
@@ -103,12 +113,26 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     private final Rect searchClip = new Rect();
     private boolean editing, privateTabList;
     private boolean imeSearchMotion, imeExpandingSearch;
+    private int imeDockOffset;
     private float imeSearchStart;
     private final Runnable searchFallback = () -> startSearchMotion(editing);
-    private HomeSearchHint homeSearchHint;
+    private HintBubble homeSearchHint;
     private boolean homeSearchHintScheduled;
     private HomeIconMotion homeIconMotion;
     private View departingPanel;
+    private boolean departingPrivateGrid;
+    private View tabFade;
+    private ValueAnimator tabFadeMotion;
+    private OneShotPreDrawListener pendingTabMorph;
+    private OneShotPreDrawListener pendingTabDock;
+    private TabMorph tabMorph;
+    private BrowserData.Tab morphTouchTab;
+    private boolean trackingMorphTouch;
+    private float morphDownX, morphDownY;
+    private GridFrame gridEntryFrame;
+    private boolean holdGridSource;
+    private TabDockMotion tabDockMotion;
+    private BrowserData.Tab morphingTab;
     private boolean resumed;
     private View handoffOffer;
     private TextView handoffOfferTitle;
@@ -119,9 +143,20 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     private EditText pendingKeyboard;
     private Backdrop shownBackdrop;
     private boolean backdropBlank, backdropPrivate, backdropTopDock;
-    private TabGridView tabGrid;
+    private TabGridView tabGrid, otherTabGrid;
+    private FrameLayout tabGridHost;
+    private float privateGridPosition;
+    private TextView regularGroupButton, privateGroupButton;
+    private View tabGroupPill;
+    private Glyph tabGridPlus;
+    private ValueAnimator tabGroupMotion;
+    private long lastPrivateSegmentTap;
+    private HintBubble privateTabShortcutHint;
+    private final Runnable expirePrivateTabShortcutHint = this::dismissPrivateTabShortcutHint;
     private ScrollView settingsScroll;
     private final TabPreviews tabPreviews = new TabPreviews();
+    private final Runnable idleTabPreview = this::captureTabPreview;
+    private Runnable pendingGridCapture;
     private Boolean styledPrivate, secureRecents;
     private boolean releaseRecentsQueued;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
@@ -135,7 +170,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     private Panel panel = Panel.PAGE;
     private SettingsView.Category category = SettingsView.Category.HOME;
     private SettingsView.Category drawnCategory = SettingsView.Category.HOME;
-    private boolean drawnPrivateGroup, drewTabGroups;
+    private boolean drawnPrivateGroup;
 
     @Override public void onCreate(Bundle state) {
         settings = new AppSettings(this);
@@ -186,8 +221,8 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
             openSettings(SettingsView.Category.HANDOFF);
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            browserBack = new BrowserBack(this, this::backSurface, () -> {
-                if (!handleBack()) finish();
+            browserBack = new BrowserBack(this, this::backSurface, browserIme, this::focusedBackInput, keyboardHidden -> {
+                if (!handleBack(!keyboardHidden)) finish();
             });
             syncBack();
         }
@@ -217,6 +252,8 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
 
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
+        clearTabMorph();
+        clearPanelDeparture();
         if (settingsScroll == null || (category != SettingsView.Category.APPEARANCE
                 && category != SettingsView.Category.THEMES)) return;
         int offset = settingsScroll.getScrollY();
@@ -250,10 +287,14 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
 
             @Override protected void onDraw(Canvas canvas) {
                 super.onDraw(canvas);
-                if (hasTopDock()) {
+                if (settings.toolbarAtTop && tabDockMotion != null) {
+                    insetPaint.setColor(data.active().privateTab ? privateSurface() : surface);
+                    insetPaint.setAlpha(Math.round(tabDockMotion.reveal() * 255f));
+                    canvas.drawRect(0, 0, getWidth(), getPaddingTop(), insetPaint);
+                } else if (hasTopDock()) {
                     insetPaint.setColor(windowBackdrop.getColor());
                     // Cover the inset sides of the toolbar as well as the area above it.
-                    canvas.drawRect(0, 0, getWidth(), dock.getBottom(), insetPaint);
+                    canvas.drawRect(0, 0, getWidth(), dockSlot.getBottom(), insetPaint);
                 }
             }
         };
@@ -300,7 +341,16 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         wordmark.setContentDescription(getString(R.string.address));
         MotionUi.press(wordmark);
 
-        web = new FrameLayout(this);
+        web = new FrameLayout(this) {
+            @Override protected void onMeasure(int width, int height) {
+                if (panel != Panel.PAGE && getMeasuredWidth() > 0 && getMeasuredHeight() > 0) {
+                    // The hidden page keeps its viewport while the tab grid takes over the stage.
+                    width = MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY);
+                    height = MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY);
+                }
+                super.onMeasure(width, height);
+            }
+        };
         FrameLayout.LayoutParams webParams = new FrameLayout.LayoutParams(MATCH, MATCH);
         if (settings.pageCard) {
             webParams.setMargins(dp(8), dp(8), dp(8), dp(8));
@@ -321,7 +371,9 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
 
         dock = vertical();
         dock.setBackgroundColor(surface);
-        root.addView(dock, settings.toolbarAtTop ? 0 : root.getChildCount(),
+        dockSlot = new FrameLayout(this);
+        dockSlot.addView(dock, new FrameLayout.LayoutParams(MATCH, WRAP));
+        root.addView(dockSlot, settings.toolbarAtTop ? 0 : root.getChildCount(),
                 new LinearLayout.LayoutParams(MATCH, WRAP));
         progressTrack = new FrameLayout(this);
         progressBar = new View(this);
@@ -393,9 +445,9 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         dockControls.addView(editDock, new FrameLayout.LayoutParams(MATCH, WRAP));
         address = new EditText(this) {
             @Override public boolean onKeyPreIme(int keyCode, KeyEvent event) {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && keyCode == KeyEvent.KEYCODE_BACK
-                        && event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
-                    post(() -> stopEditing(true));
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && editing && keyCode == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) stopEditing();
+                    return true;
                 }
                 return super.onKeyPreIme(keyCode, event);
             }
@@ -456,9 +508,14 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     }
 
     private void updateToolbarPosition() {
-        shell.removeView(dock);
-        shell.addView(dock, settings.toolbarAtTop ? 0 : shell.getChildCount());
+        clearTabMorph();
+        int index = settings.toolbarAtTop ? 0 : shell.getChildCount() - 1;
+        if (shell.indexOfChild(dockSlot) != index) {
+            shell.removeView(dockSlot);
+            shell.addView(dockSlot, index);
+        }
         dock.bringChildToFront(settings.toolbarAtTop ? progressTrack : dockControls);
+        dockSlot.setTranslationY(currentImeDockOffset());
         finishPagePlus();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) applyCutoutMode();
         updateBackdrop(false);
@@ -530,14 +587,18 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     }
 
     private void showActive() {
+        showActive(true);
+    }
+
+    private void showActive(boolean animate) {
         BrowserData.Tab tab = data.active();
         BrowserData.Tab previous = shownTab;
-        if (panel == Panel.PAGE && previous != tab) capturePreview(previous, false);
+        if (previous != tab) cancelTabPreview();
         shownTab = tab;
         if (tab.privateTab) updateRecentsPrivacy();
         pages.show(tab);
         updateDock();
-        if (panel == Panel.PAGE && previous != tab) {
+        if (animate && panel == Panel.PAGE && previous != tab) {
             if (!isPage(tab)) {
                 MotionUi.pageIn(landingWordmark, 0, dp(12), false);
             } else if (previous != null) {
@@ -564,7 +625,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         boolean hasPage = isPage(tab);
         updatePagePlus(hasPage);
         landing.setVisibility(hasPage ? View.GONE : View.VISIBLE);
-        if (settings.pageCard) web.setVisibility(hasPage ? View.VISIBLE : View.INVISIBLE);
+        web.setVisibility(hasPage && (panel == Panel.PAGE || holdGridSource) ? View.VISIBLE : View.INVISIBLE);
         updateHomeSearchHint();
         updateHomeIconMotion();
         String prompt = getString(localPrivate ? R.string.private_tab : R.string.address);
@@ -626,7 +687,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     }
 
     private boolean hasTopDock() {
-        return settings.toolbarAtTop && dock != null && dock.getVisibility() == View.VISIBLE;
+        return settings.toolbarAtTop && dockSlot != null && dockSlot.getVisibility() == View.VISIBLE;
     }
 
     private void refreshLandingTheme() {
@@ -636,6 +697,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     private void updateBackdrop(boolean force) {
         BrowserData.Tab tab = data.active();
         boolean blank = !isPage(tab);
+        settings.pageRefreshRate.apply(this, panel == Panel.PAGE && !blank);
         Backdrop backdrop = panel != Panel.PAGE ? Backdrop.PANEL : !blank ? Backdrop.PAGE
                 : tab.privateTab ? Backdrop.PRIVATE_HOME : Backdrop.HOME;
         boolean topDock = hasTopDock();
@@ -681,17 +743,51 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) getWindow().setStatusBarColor(top);
     }
 
-    private void capturePreview(BrowserData.Tab tab, boolean refreshNow) {
-        if (tab == null || tab.privateTab || editing || findField != null) return;
+    private boolean canCaptureTabPreview(BrowserData.Tab tab) {
+        return resumed && panel == Panel.PAGE && tab == data.active() && !tab.privateTab && isPage(tab)
+                && hasWindowFocus() && !editing && findField == null && tabMorph == null && departingPanel == null
+                && !handoffOffer.isShown()
+                && (getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) == 0;
+    }
+
+    private void scheduleTabPreview(BrowserData.Tab tab) {
+        if (!resumed || panel != Panel.PAGE || tab.privateTab || !isPage(tab)) return;
+        uiHandler.removeCallbacks(idleTabPreview);
+        uiHandler.postDelayed(idleTabPreview, 540);
+    }
+
+    private void captureTabPreview() {
+        BrowserData.Tab tab = data.active();
+        View source = tabPreviewSource(tab);
+        if (source != null) {
+            int revision = pages.previewRevision(tab);
+            tabPreviews.capture(getWindow(), tab, source, uiHandler,
+                    () -> canCaptureTabPreview(tab) && pages.previewSurface(tab) == source
+                            && pages.previewRevision(tab) == revision);
+        }
+    }
+
+    private View tabPreviewSource(BrowserData.Tab tab) {
+        if (!canCaptureTabPreview(tab)) return null;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             WindowInsets insets = shell.getRootWindowInsets();
-            if (insets != null && insets.isVisible(WindowInsets.Type.ime())) return;
+            if (insets != null && insets.isVisible(WindowInsets.Type.ime())) return null;
         }
-        tabPreviews.capture(tab, pages.previewSurface(tab), refreshNow);
+        return pages.previewSurface(tab);
+    }
+
+    private void cancelTabPreview() {
+        uiHandler.removeCallbacks(idleTabPreview);
+        if (pendingGridCapture != null) {
+            uiHandler.removeCallbacks(pendingGridCapture);
+            pendingGridCapture = null;
+        }
+        tabPreviews.cancelCapture();
     }
 
     private boolean needsRecentsProtection() {
-        return data.active().privateTab || panel == Panel.TABS && privateTabList;
+        return data.active().privateTab || departingPrivateGrid || panel == Panel.TABS
+                && (privateTabList || otherTabGrid != null && otherTabGrid.getParent() != null);
     }
 
     private void updateRecentsPrivacy() {
@@ -810,12 +906,35 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         beginEditing();
     }
 
+    private void newGridTab(boolean privateTab, View anchor) {
+        if (panel != Panel.TABS) return;
+        if (privateTab && !pages.privateAvailable()) {
+            toast(R.string.private_unavailable);
+            return;
+        }
+        // A tap can land on the empty-state row before its group has settled.
+        finishGroupSlide();
+        RectF bounds = MotionUi.enabled() ? morphBounds(anchor) : null;
+        data.add("", true, privateTab);
+        if (bounds == null) {
+            showPanel(Panel.PAGE);
+            beginEditing();
+        } else {
+            showPanel(Panel.PAGE, new NewTabOrigin(anchor, bounds));
+        }
+    }
+
     private void closeTab(BrowserData.Tab tab) {
         if (!data.tabs.contains(tab)) return;
+        if (gridEntryFrame != null && gridEntryFrame.tab() == tab) gridEntryFrame = null;
+        clearTabMorph();
+        boolean lastHome = panel == Panel.TABS && !tab.privateTab && data.active() == tab
+                && !isPage(tab) && data.countTabsIn(false) == 1;
         tabPreviews.remove(tab);
         pages.close(tab);
         data.close(tab);
-        afterClosingTabs(tab.privateTab);
+        if (lastHome) showPanel(Panel.PAGE);
+        else afterClosingTabs(tab.privateTab);
     }
 
     private void closeTabGroup(boolean privateTab) {
@@ -826,6 +945,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         List<BrowserData.Tab> closing = data.tabsIn(privateTab);
         if (!includePins) closing.removeIf(tab -> tab.pinned);
         for (BrowserData.Tab tab : closing) {
+            if (gridEntryFrame != null && gridEntryFrame.tab() == tab) gridEntryFrame = null;
             tabPreviews.remove(tab);
             pages.close(tab);
         }
@@ -840,8 +960,10 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         }
         updateDock();
         if (privateTab && privateTabList && data.countTabsIn(true) == 0) {
-            privateTabList = false;
-            showPanel(Panel.TABS);
+            resetTabGridShortcut();
+            // A reversal during the automatic slide must not bring a closed tab back.
+            refreshTabGrid();
+            selectTabGroup(false);
         } else {
             refreshTabGrid();
         }
@@ -866,9 +988,14 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
 
     private void beginEditing() {
         if (!editing) {
+            cancelTabPreview();
             if (canShowHomeSearchHint() && settings.shouldShowHomeSearchHint()) settings.markHomeSearchHintSeen();
             hideHomeSearchHint();
             if (panel != Panel.PAGE) showPanel(Panel.PAGE);
+            if (tabDockMotion != null) {
+                clearTabMorph();
+                clearPanelDeparture();
+            }
             editing = true;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && browserIme != null) browserIme.startAddressEditing();
             updateHomeIconMotion();
@@ -925,7 +1052,8 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
             homeSearchHintScheduled = false;
             if (!canShowHomeSearchHint() || !settings.shouldShowHomeSearchHint() || !landing.isShown()) return;
             if (landing.getWidth() <= dp(24)) return;
-            homeSearchHint = new HomeSearchHint(this, surface, accent, ink, ripple, landingWordmark::performClick);
+            homeSearchHint = new HintBubble(this, R.string.home_search_hint, surface, accent, ink, ripple,
+                    landingWordmark::performClick);
             homeSearchHint.setVisibility(View.INVISIBLE);
             landing.addView(homeSearchHint, new FrameLayout.LayoutParams(
                     Math.min(landing.getWidth() - dp(24), dp(248)), WRAP));
@@ -1169,14 +1297,20 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     }
 
     @Override public void imeFrame(int offset, float progress) {
-        int bottomDockOffset = settings.toolbarAtTop ? 0 : offset;
-        dock.setTranslationY(bottomDockOffset);
+        imeDockOffset = offset;
+        int bottomDockOffset = currentImeDockOffset();
+        if (tabDockMotion == null) dockSlot.setTranslationY(bottomDockOffset);
+        else tabDockMotion.applyOffset(bottomDockOffset);
         landing.setTranslationY(offset * .5f);
         suggestions.setTranslationY(bottomDockOffset);
         if (imeSearchMotion) {
             float end = imeExpandingSearch ? 1f : 0f;
             drawSearchMotion(imeSearchStart + (end - imeSearchStart) * progress);
         }
+    }
+
+    private int currentImeDockOffset() {
+        return settings.toolbarAtTop ? 0 : imeDockOffset;
     }
 
     @Override public void imeSettled(boolean visible, boolean dismissed) {
@@ -1274,34 +1408,114 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     private void toggleTabs() {
         stopEditing();
         closeFind();
-        if (panel != Panel.TABS) {
-            capturePreview(data.active(), true);
-            privateTabList = data.active().privateTab;
+        if (panel == Panel.TABS) {
+            showPanel(Panel.PAGE);
+            return;
         }
-        showPanel(panel == Panel.TABS ? Panel.PAGE : Panel.TABS);
+        if (pendingGridCapture != null) {
+            pendingGridCapture.run();
+            return;
+        }
+        BrowserData.Tab tab = data.active();
+        privateTabList = tab.privateTab;
+        // Android 14 moved the readback off the main thread. Keep the viewport on
+        // screen until the copy completes, with a short deadline for slow renderers.
+        View source = MotionUi.enabled() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                ? tabPreviewSource(tab) : null;
+        if (source != null) {
+            int revision = pages.previewRevision(tab);
+            Runnable deadline = () -> openGridAfterCapture(tab, null);
+            pendingGridCapture = deadline;
+            if (tabPreviews.capture(getWindow(), tab, source, uiHandler,
+                    () -> pendingGridCapture == deadline && canCaptureTabPreview(tab)
+                            && pages.previewSurface(tab) == source && pages.previewRevision(tab) == revision,
+                    frame -> {
+                        if (pendingGridCapture == deadline) openGridAfterCapture(tab, frame);
+                    })) {
+                uiHandler.postDelayed(deadline, 40);
+                return;
+            }
+        }
+        showPanel(Panel.TABS);
+    }
+
+    private void openGridAfterCapture(BrowserData.Tab tab, Bitmap frame) {
+        if (resumed && hasWindowFocus() && panel == Panel.PAGE && data.active() == tab && !editing) {
+            showPanel(Panel.TABS, null, frame);
+        } else {
+            cancelTabPreview();
+        }
     }
 
     private void showPanel(Panel next) {
+        showPanel(next, null);
+    }
+
+    private void showPanel(Panel next, NewTabOrigin newTabOrigin) {
+        showPanel(next, newTabOrigin, null);
+    }
+
+    private void showPanel(Panel next, NewTabOrigin newTabOrigin, Bitmap entryFrame) {
+        cancelTabPreview();
+        finishGroupSlide();
         if (next != Panel.PAGE) {
             stopEditing();
             closeFind();
+            if (panel == Panel.PAGE && web.hasFocus()) {
+                getSystemService(InputMethodManager.class).hideSoftInputFromWindow(web.getWindowToken(), 0);
+                shell.requestFocus();
+            }
         }
         Panel previous = panel;
-        boolean tabGroupChanged = next == Panel.TABS && previous == Panel.TABS
-                && drewTabGroups && privateTabList != drawnPrivateGroup;
+        if (previous != Panel.TABS || next != Panel.TABS) resetTabGridShortcut();
+        BrowserData.Tab tab = data.active();
+        Bitmap returningFrame = previous == Panel.TABS && next == Panel.PAGE
+                && gridEntryFrame != null && gridEntryFrame.tab() == tab ? gridEntryFrame.bitmap() : null;
+        if (next != Panel.TABS) gridEntryFrame = null;
+        else if (entryFrame != null) gridEntryFrame = new GridFrame(tab, entryFrame);
+        boolean betweenPageAndTabs = previous == Panel.PAGE && next == Panel.TABS
+                || previous == Panel.TABS && next == Panel.PAGE;
+        TabMorph ongoing = tab == morphingTab && betweenPageAndTabs ? tabMorph : null;
+        float dockReveal = tabDockMotion == null ? (previous == Panel.PAGE ? 1f : 0f) : tabDockMotion.reveal();
+        clearTabMorph();
+        boolean tabSearchFocused = previous == Panel.TABS && next == Panel.PAGE && tabGrid != null
+                && tabGrid.dismissSearch();
+        boolean morphAllowed = betweenPageAndTabs && MotionUi.enabled() && !tabSearchFocused
+                && (previous != Panel.TABS || drawnPrivateGroup == tab.privateTab);
+        boolean reversingShrink = morphAllowed && next == Panel.PAGE && ongoing != null && ongoing.isOpeningGrid();
+        View pageSurface = isPage(tab) ? web : landing;
+        RectF openingFrom = morphAllowed && previous == Panel.PAGE && next == Panel.TABS
+                ? (ongoing != null ? ongoing.pose().bounds() : morphBounds(pageSurface)) : null;
+        View closingPreview = newTabOrigin != null ? newTabOrigin.control()
+                : morphAllowed && previous == Panel.TABS && next == Panel.PAGE && tabGrid != null
+                        ? tabGrid.visiblePreview(tab) : null;
+        RectF closingFrom = newTabOrigin != null ? newTabOrigin.bounds()
+                : reversingShrink ? ongoing.pose().bounds() : morphBounds(closingPreview);
+        Bitmap openingImage = null;
+        if (openingFrom != null && ongoing == null) {
+            openingImage = pageSurface == landing ? homeMotionPreview(tab.privateTab)
+                    : entryFrame != null ? entryFrame : tabPreviews.forViewport(tab, pages.previewSurface(tab));
+            holdGridSource = pageSurface == web && openingImage == null;
+            if (holdGridSource && !tab.privateTab) tabPreviews.remove(tab);
+        }
         boolean settingsChanged = next == Panel.SETTINGS && drawnCategory != category;
         int direction = shell.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? -1 : 1;
         int slideX = previous == next && settingsChanged
                 ? direction * dp(category == SettingsView.Category.HOME ? -22 : 22) : 0;
         int slideY = previous == next ? 0 : dp(settings.toolbarAtTop ? -20 : 20);
-        moveOutPanel(previous, next, settingsChanged, slideX, slideY);
+        boolean keepGrid = closingFrom != null && (!drawnPrivateGroup
+                || tab.privateTab && (newTabOrigin == null || !tabGrid.hasTabs()));
+        moveOutPanel(previous, next, settingsChanged, slideX, slideY, keepGrid);
+        if ((newTabOrigin != null || reversingShrink) && departingPanel == null) coverDepartingGrid();
+        if (betweenPageAndTabs && MotionUi.enabled()) startTabDockMotion(next == Panel.PAGE, dockReveal);
         panel = next;
         pages.setPagePanelVisible(next == Panel.PAGE);
         updateRecentsPrivacy();
         updateHomeSearchHint();
         updateHomeIconMotion();
         if (next != Panel.SETTINGS || category != SettingsView.Category.HANDOFF) scanCandidate = null;
-        dock.setVisibility(next == Panel.TABS || next == Panel.SETTINGS ? View.GONE : View.VISIBLE);
+        dockSlot.setVisibility(next == Panel.TABS || next == Panel.SETTINGS ? View.GONE : View.VISIBLE);
+        web.setVisibility(isPage(tab) && (next == Panel.PAGE || holdGridSource) ? View.VISIBLE : View.INVISIBLE);
         updateBackdrop(false);
         updateHandoffOffer();
         syncBack();
@@ -1310,19 +1524,26 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         web.setImportantForAccessibility(importance);
         landing.setImportantForAccessibility(importance);
         sheet.removeAllViews();
-        tabGrid = null;
+        tabGrid = otherTabGrid = null;
+        tabGridHost = null;
+        regularGroupButton = privateGroupButton = null;
+        tabGroupPill = null;
+        tabGridPlus = null;
         settingsScroll = null;
         panelAnchor = null;
         sheet.setVisibility(next == Panel.PAGE ? View.GONE : View.VISIBLE);
         if (next == Panel.PAGE) {
-            drewTabGroups = false;
-            if (previous == Panel.TABS && shownTab != data.active()) {
-                showActive();
-                return;
-            }
-            if (previous != Panel.PAGE) {
-                View destination = isPage(data.active()) ? web : landingWordmark;
-                MotionUi.pageIn(destination, 0, -slideY / 2f, false);
+            boolean changedTab = previous == Panel.TABS && shownTab != tab;
+            if (changedTab) showActive(false);
+            scheduleTabPreview(tab);
+            if (closingFrom != null) {
+                scheduleTabMorph(closingFrom, tab, departingPanel, closingPreview, returningFrame, false, ongoing,
+                        newTabOrigin != null);
+            } else if (betweenPageAndTabs) {
+                fadeTabSurface(isPage(tab) ? web : landingWordmark);
+            } else if (previous != Panel.PAGE && !changedTab) {
+                View destination = isPage(tab) ? web : landingWordmark;
+                MotionUi.pageIn(destination, 0, -slideY / 2f, false, previous == Panel.SETTINGS);
             }
             return;
         }
@@ -1341,8 +1562,12 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         body.setPadding(sidePadding, dp(10), sidePadding, 0);
         body.setBackgroundColor(paper);
         sheet.addView(body, new FrameLayout.LayoutParams(MATCH, MATCH, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-        if (previous != next || settingsChanged) {
-            MotionUi.pageIn(body, slideX, slideY, true);
+        if (openingFrom == null && (previous != next || settingsChanged)) {
+            if (betweenPageAndTabs) {
+                fadeTabSurface(body);
+            } else {
+                MotionUi.pageIn(body, slideX, slideY, true, previous == Panel.SETTINGS || next == Panel.SETTINGS);
+            }
         }
         if (next == Panel.SETTINGS) drawnCategory = category;
         int title = switch (next) {
@@ -1377,10 +1602,10 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         header.addView(heading, new LinearLayout.LayoutParams(0, WRAP, 1));
         if (next == Panel.TABS) {
             boolean newPrivate = privateTabList || settings.newTabsPrivate;
-            Glyph plus = button("plus", newPrivate ? R.string.new_private_tab : R.string.new_tab,
-                    accent, v -> newTab(newPrivate));
-            plus.setBackground(clickable(tint, 15));
-            header.addView(plus, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            tabGridPlus = button("plus", newPrivate ? R.string.new_private_tab : R.string.new_tab,
+                    accent, v -> newGridTab(privateTabList || settings.newTabsPrivate, v));
+            tabGridPlus.setBackground(clickable(tint, 15));
+            header.addView(tabGridPlus, new LinearLayout.LayoutParams(dp(48), dp(48)));
             header.addView(button("more", R.string.tabs_menu, muted, this::showTabGroupMenu),
                     new LinearLayout.LayoutParams(dp(48), dp(48)));
         }
@@ -1396,11 +1621,13 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         dividerSize.bottomMargin = dp(12);
         body.addView(divider, dividerSize);
         if (next == Panel.TABS) {
-            addTabGroups(body, tabGroupChanged);
-            if (!privateTabList) addSpaceSelector(body);
+            addTabGroups(body);
             drawnPrivateGroup = privateTabList;
-            drewTabGroups = true;
-            fillTabGrid(body, tabGroupChanged);
+            fillTabGrid(body);
+            if (openingFrom != null) {
+                tabGrid.revealForTransition(tab);
+                scheduleTabMorph(openingFrom, tab, body, null, openingImage, true, ongoing, false);
+            }
             return;
         }
         if (next == Panel.HISTORY) {
@@ -1442,21 +1669,242 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         }
     }
 
-    private void moveOutPanel(Panel previous, Panel next, boolean settingsChanged, int dx, int dy) {
+    private RectF morphBounds(View item) {
+        if (item == null || !item.isLaidOut() || !item.isShown()) return null;
+        Rect bounds = new Rect();
+        Rect scene = new Rect();
+        if (!item.getGlobalVisibleRect(bounds) || !shell.getGlobalVisibleRect(scene)) return null;
+        if (bounds.width() < item.getWidth() * .75f || bounds.height() < item.getHeight() * .75f) return null;
+        bounds.offset(-scene.left, -scene.top);
+        return new RectF(bounds);
+    }
+
+    private Bitmap homeMotionPreview(boolean privateTab) {
+        int width = landing.getWidth();
+        int height = landing.getHeight();
+        if (width <= 0 || height <= 0) return null;
+        float scale = Math.min(220f / width, 360f / height);
+        Bitmap bitmap = Bitmap.createBitmap(Math.max(1, Math.round(width * scale)),
+                Math.max(1, Math.round(height * scale)), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.scale(scale, scale);
+        var background = privateTab ? new ColorDrawable(privateSurface()) : homeTheme.background(dark, paper);
+        background.setBounds(0, 0, width, height);
+        background.draw(canvas);
+        canvas.translate(landingWordmark.getLeft(), landingWordmark.getTop());
+        landingWordmark.draw(canvas);
+        return bitmap;
+    }
+
+    private void scheduleTabMorph(RectF start, BrowserData.Tab tab, View gridBody, View closingPreview,
+                                  Bitmap transitionImage, boolean opensGrid, TabMorph ongoing, boolean newTab) {
+        pendingTabMorph = OneShotPreDrawListener.add(shell, () -> {
+            pendingTabMorph = null;
+            boolean home = !isPage(tab);
+            View pageSurface = home ? landing : web;
+            View preview = opensGrid ? tabGrid.visiblePreview(tab) : closingPreview;
+            RectF end = morphBounds(opensGrid ? preview : pageSurface);
+            if (end == null || gridBody == null || data.active() != tab) {
+                hideGridSource();
+                if (!opensGrid) clearPanelDeparture();
+                if (newTab && panel == Panel.PAGE && data.active() == tab) {
+                    finishTabDockMotion();
+                    beginEditing();
+                } else {
+                    fadeTabSurface(opensGrid ? gridBody : home ? landingWordmark : web);
+                }
+                return;
+            }
+            int cardRadius = dp(15);
+            int pageRadius = !home && settings.pageCard ? dp(17) : 0;
+            var from = ongoing != null ? ongoing.pose()
+                    : new TabMorph.Pose(start, opensGrid ? pageRadius : cardRadius);
+            var to = new TabMorph.Pose(end, opensGrid ? cardRadius : pageRadius);
+            // Only app-owned home artwork may be drawn for private tabs. A private site
+            // uses a vector lock throughout the morph and never enters the preview cache.
+            TabMorph.Content content;
+            if (ongoing != null) {
+                content = ongoing.content();
+            } else if (tab.privateTab && !home) {
+                content = new TabMorph.Content(null, privateSurface(), false, dark ? 0xffdac5fb : 0xff593e82);
+            } else {
+                Bitmap image;
+                if (opensGrid) {
+                    image = transitionImage;
+                } else if (home) {
+                    image = homeMotionPreview(tab.privateTab);
+                } else {
+                    // The WebView may finish a fling while its grid is open.
+                    Bitmap matching = tabPreviews.forViewport(tab, pages.previewSurface(tab));
+                    image = matching != null && transitionImage != null ? transitionImage : matching;
+                }
+                content = new TabMorph.Content(image, tab.privateTab ? privateSurface() : paper, home, 0);
+            }
+            boolean reversing = !opensGrid && ongoing != null && ongoing.isOpeningGrid();
+            boolean fadeOldSnapshot = reversing && !home && content.bitmap() != null
+                    && tabPreviews.forViewport(tab, pages.previewSurface(tab)) == null;
+            TabMorph motion = new TabMorph(from, to, content, opensGrid, dp(30), ongoing,
+                    holdGridSource, fadeOldSnapshot);
+            tabMorph = motion;
+            morphingTab = tab;
+            // The outgoing grid fades in the shell overlay. Keep the live page
+            // drawing underneath a solid stage until the moving card covers it.
+            boolean liveAlreadyVisible = reversing && ongoing.isFadingFromLivePage();
+            ColorDrawable cover = opensGrid || liveAlreadyVisible ? null : new ColorDrawable(paper);
+            if (cover != null) {
+                cover.setBounds(0, 0, shell.getWidth(), shell.getHeight());
+                stage.getOverlay().add(cover);
+            }
+            Drawable priorStageBackground = opensGrid && home ? stage.getBackground() : null;
+            if (priorStageBackground != null) {
+                landing.setAlpha(0f);
+                stage.setBackground(tab.privateTab ? new ColorDrawable(privateSurface()) : homeTheme.background(dark, paper));
+            }
+            View gridSurface = opensGrid ? sheet : gridBody;
+            motion.start(shell, gridSurface, preview, progress -> {
+                if (cover != null && progress >= 1f) cover.setAlpha(0);
+                if (holdGridSource && progress > 0f) hideGridSource();
+                tabDockFrame(progress);
+            }, completed -> {
+                hideGridSource();
+                if (cover != null) stage.getOverlay().remove(cover);
+                if (priorStageBackground != null) {
+                    landing.setAlpha(1f);
+                    stage.setBackground(priorStageBackground);
+                }
+                if (tabMorph == motion) {
+                    tabMorph = null;
+                    morphingTab = null;
+                    finishTabDockMotion();
+                }
+                if (!opensGrid) shell.postOnAnimation(() -> {
+                    if (departingPanel == gridBody) clearPanelDeparture();
+                    if (newTab && completed && resumed && panel == Panel.PAGE && data.active() == tab) beginEditing();
+                });
+            }, newTab);
+        });
+    }
+
+    private void coverDepartingGrid() {
+        View cover = new View(this);
+        cover.setBackgroundColor(paper);
+        cover.layout(stage.getLeft(), stage.getTop(), stage.getRight(), stage.getBottom());
+        shell.getOverlay().add(cover);
+        departingPanel = cover;
+    }
+
+    private void startTabDockMotion(boolean entering, float reveal) {
+        TabDockMotion motion = new TabDockMotion(shell, dockSlot, dock, settings.toolbarAtTop, entering, reveal);
+        tabDockMotion = motion;
+        if (entering) {
+            pendingTabDock = OneShotPreDrawListener.add(shell, () -> {
+                pendingTabDock = null;
+                if (!motion.attach(currentImeDockOffset())) finishTabDockMotion();
+            });
+        } else if (!motion.attach(currentImeDockOffset())) {
+            finishTabDockMotion();
+        }
+    }
+
+    private void tabDockFrame(float progress) {
+        if (tabDockMotion != null) tabDockMotion.frame(progress, currentImeDockOffset());
+    }
+
+    private void finishTabDockMotion() {
+        if (pendingTabDock != null) {
+            pendingTabDock.removeListener();
+            pendingTabDock = null;
+        }
+        if (tabDockMotion != null) {
+            TabDockMotion motion = tabDockMotion;
+            tabDockMotion = null;
+            motion.finish(currentImeDockOffset());
+        }
+    }
+
+    private void fadeTabSurface(View surface) {
+        if (surface == null || !MotionUi.enabled()) {
+            finishTabDockMotion();
+            return;
+        }
+        tabFade = surface;
+        surface.animate().cancel();
+        surface.setTranslationX(0f);
+        surface.setTranslationY(0f);
+        fadeTabFrame(surface, 0f);
+        tabFadeMotion = ValueAnimator.ofFloat(0f, 1f);
+        tabFadeMotion.setDuration(200);
+        tabFadeMotion.setInterpolator(SEARCH_MOTION);
+        tabFadeMotion.addUpdateListener(value -> fadeTabFrame(surface, (float) value.getAnimatedValue()));
+        tabFadeMotion.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                tabFade = null;
+                tabFadeMotion = null;
+                finishTabDockMotion();
+            }
+        });
+        tabFadeMotion.start();
+    }
+
+    private void fadeTabFrame(View surface, float progress) {
+        float scale = .95f + .05f * progress;
+        surface.setScaleX(scale);
+        surface.setScaleY(scale);
+        surface.setAlpha(.46f + .54f * progress);
+        tabDockFrame(progress);
+    }
+
+    private void clearTabMorph() {
+        if (pendingTabMorph != null) {
+            pendingTabMorph.removeListener();
+            pendingTabMorph = null;
+        }
+        if (tabMorph != null) tabMorph.cancel();
+        hideGridSource();
+        if (tabFadeMotion != null) {
+            tabFadeMotion.removeAllListeners();
+            tabFadeMotion.cancel();
+            tabFadeMotion = null;
+            View surface = tabFade;
+            tabFade = null;
+            surface.setAlpha(1f);
+            surface.setScaleX(1f);
+            surface.setScaleY(1f);
+        }
+        finishTabDockMotion();
+    }
+
+    private void hideGridSource() {
+        if (!holdGridSource) return;
+        holdGridSource = false;
+        if (panel != Panel.PAGE) web.setVisibility(View.INVISIBLE);
+    }
+
+    private void moveOutPanel(Panel previous, Panel next, boolean settingsChanged, int dx, int dy,
+                              boolean morphingTab) {
         clearPanelDeparture();
-        if (!MotionUi.enabled() || previous == Panel.PAGE || previous == Panel.TABS
+        if (!MotionUi.enabled() || previous == Panel.PAGE || previous == Panel.TABS && !morphingTab
                 || (previous == next && !settingsChanged)) return;
         View leaving = sheet.getChildAt(0);
         if (leaving == null || !leaving.isLaidOut() || !leaving.isShown()) return;
 
         // The overlay paints the outgoing content without intercepting touch or focus.
         leaving.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        stage.getOverlay().add(leaving);
+        shell.getOverlay().add(leaving);
         departingPanel = leaving;
-        float exitY = next == Panel.PAGE ? dy / 2f : -dy / 2f;
-        MotionUi.pageOut(leaving, -dx / 2f, exitY, () -> {
+        departingPrivateGrid = previous == Panel.TABS && drawnPrivateGroup;
+        if (morphingTab) return;
+        Runnable finish = () -> {
             if (departingPanel == leaving) clearPanelDeparture();
-        });
+        };
+        if (previous == Panel.SETTINGS && next == Panel.PAGE) {
+            OneShotPreDrawListener.add(shell, () -> {
+                if (departingPanel == leaving) MotionUi.collapsePanel(leaving, menuButton, finish);
+            });
+        } else {
+            float exitY = next == Panel.PAGE ? dy / 2f : -dy / 2f;
+            MotionUi.pageOut(leaving, -dx / 2f, exitY, previous == Panel.SETTINGS || next == Panel.SETTINGS, finish);
+        }
     }
 
     private void clearPanelDeparture() {
@@ -1464,7 +1912,11 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         View leaving = departingPanel;
         departingPanel = null;
         leaving.animate().cancel();
-        stage.getOverlay().remove(leaving);
+        shell.getOverlay().remove(leaving);
+        if (departingPrivateGrid) {
+            departingPrivateGrid = false;
+            updateRecentsPrivacy();
+        }
     }
 
     private void showEntries(LinearLayout body, List<BrowserData.Entry> entries, boolean browsingHistory) {
@@ -1514,41 +1966,46 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         list.setItemsCanFocus(true);
     }
 
-    private void addTabGroups(LinearLayout body, boolean animateSelection) {
+    private void addTabGroups(LinearLayout body) {
         FrameLayout track = new FrameLayout(this);
         track.setBackground(round(field, 16, 0));
         View selection = new View(this);
+        tabGroupPill = selection;
         selection.setBackground(round(surface, 12, 0));
         FrameLayout.LayoutParams selectionSize = new FrameLayout.LayoutParams(0, dp(48), Gravity.TOP | Gravity.LEFT);
         selectionSize.topMargin = dp(4);
         track.addView(selection, selectionSize);
         LinearLayout groups = horizontal();
         groups.setPadding(dp(4), dp(4), dp(4), dp(4));
-        TextView regular = groupButton(R.string.tabs, !privateTabList, false);
-        TextView secret = groupButton(R.string.private_group, privateTabList, true);
-        groups.addView(regular, new LinearLayout.LayoutParams(0, dp(48), 1));
-        groups.addView(secret, new LinearLayout.LayoutParams(0, dp(48), 1));
+        regularGroupButton = groupButton(R.string.tabs, !privateTabList, false);
+        privateGroupButton = groupButton(R.string.private_group, privateTabList, true);
+        groups.addView(regularGroupButton, new LinearLayout.LayoutParams(0, dp(48), 1));
+        groups.addView(privateGroupButton, new LinearLayout.LayoutParams(0, dp(48), 1));
         track.addView(groups, new FrameLayout.LayoutParams(MATCH, WRAP));
-        TextView selected = privateTabList ? secret : regular;
-        TextView other = privateTabList ? regular : secret;
-        groups.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-            private boolean first = true;
-
-            @Override public void onLayoutChange(View view, int left, int top, int right, int bottom,
-                                                 int oldLeft, int oldTop, int oldRight, int oldBottom) {
-                if (selectionSize.width == selected.getWidth() && !first) return;
-                selectionSize.width = selected.getWidth();
-                selection.setLayoutParams(selectionSize);
-                MotionUi.moveSelection(selection, other.getLeft(), selected.getLeft(), first && animateSelection);
-                first = false;
-            }
+        groups.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            if (selection != tabGroupPill || selectionSize.width == regularGroupButton.getWidth()) return;
+            selectionSize.width = regularGroupButton.getWidth();
+            selection.setLayoutParams(selectionSize);
+            updateTabGroupSelector(privateTabList, false);
         });
-        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(MATCH, WRAP);
-        size.bottomMargin = dp(privateTabList ? 12 : 4);
-        body.addView(track, size);
+        body.addView(track, new LinearLayout.LayoutParams(MATCH, WRAP));
+        showPrivateTabShortcutHint(privateGroupButton);
     }
 
-    private void addSpaceSelector(LinearLayout body) {
+    private void updateTabGroupSelector(boolean secret, boolean animate) {
+        TextView selected = secret ? privateGroupButton : regularGroupButton;
+        TextView other = secret ? regularGroupButton : privateGroupButton;
+        selected.setSelected(true);
+        selected.setTextColor(accent);
+        other.setSelected(false);
+        other.setTextColor(muted);
+        MotionUi.moveSelection(tabGroupPill, tabGroupPill.getTranslationX(), selected.getLeft(), animate);
+        String label = getString(secret || settings.newTabsPrivate ? R.string.new_private_tab : R.string.new_tab);
+        tabGridPlus.setContentDescription(label);
+        tabGridPlus.setTooltipText(label);
+    }
+
+    private View spaceSelector() {
         LinearLayout row = horizontal();
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, 0, dp(9), 0);
@@ -1562,11 +2019,11 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         row.addView(new Glyph(this, "down", muted), new LinearLayout.LayoutParams(dp(26), dp(40)));
         row.setContentDescription(getString(R.string.select_space) + ", " + title);
         row.setFocusable(true);
-        row.setOnClickListener(this::showSpacesMenu);
+        row.setOnClickListener(view -> {
+            if (!privateTabList) showSpacesMenu(view);
+        });
         MotionUi.press(row);
-        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(MATCH, dp(44));
-        size.bottomMargin = dp(4);
-        body.addView(row, size);
+        return row;
     }
 
     private void showSpacesMenu(View anchor) {
@@ -1603,36 +2060,206 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         group.setBackground(clickable(Color.TRANSPARENT, 12));
         MotionUi.press(group);
         group.setOnClickListener(v -> {
-            if (privateTabList == secret) return;
-            privateTabList = secret;
-            showPanel(Panel.TABS);
+            dismissPrivateTabShortcutHint();
+            if (secret) {
+                long now = SystemClock.uptimeMillis();
+                if (lastPrivateSegmentTap != 0 && now - lastPrivateSegmentTap <= ViewConfiguration.getDoubleTapTimeout()) {
+                    openPrivateTabShortcut(v);
+                    return;
+                }
+                lastPrivateSegmentTap = now;
+            } else {
+                lastPrivateSegmentTap = 0;
+            }
+            selectTabGroup(secret);
         });
+        if (secret && pages.privateAvailable()) {
+            ViewCompat.addAccessibilityAction(group, getString(R.string.new_private_tab), (view, arguments) -> {
+                openPrivateTabShortcut(view);
+                return true;
+            });
+        }
         return group;
     }
 
-    private void fillTabGrid(LinearLayout body, boolean animate) {
-        List<BrowserData.Tab> tabs = data.tabsIn(privateTabList);
-        tabGrid = new TabGridView(this, tabs, data.active(), palette(), tabPreviews,
+    private void openPrivateTabShortcut(View anchor) {
+        if (panel != Panel.TABS) return;
+        resetTabGridShortcut();
+        newGridTab(true, anchor);
+    }
+
+    private void selectTabGroup(boolean secret) {
+        if (tabGrid == null || privateTabList == secret) return;
+        clearTabMorph();
+        stopGroupAnimator();
+        float target = secret ? 1f : 0f;
+        boolean animate = MotionUi.enabled() && tabGrid.isShown() && tabGridHost.getWidth() > 0;
+        privateTabList = drawnPrivateGroup = secret;
+        updateTabGroupSelector(secret, animate);
+        // Keep both groups protected for the whole slide, including a mid-flight reversal.
+        if (secret) updateRecentsPrivacy();
+        TabGridView outgoing = tabGrid;
+        outgoing.setForegroundGroup(false);
+        tabGrid = otherTabGrid;
+        otherTabGrid = outgoing;
+        if (tabGrid == null) {
+            tabGrid = createTabGrid(secret);
+        } else if (tabGrid.getParent() == null) {
+            tabGrid.restoreGroup(data.tabsIn(secret), data.active());
+        } else {
+            tabGrid.setTabs(data.tabsIn(secret), data.active());
+        }
+        tabGrid.setForegroundGroup(true);
+        if (tabGrid.getParent() == null) {
+            tabGridHost.addView(tabGrid, new FrameLayout.LayoutParams(MATCH, MATCH));
+        } else {
+            tabGrid.bringToFront();
+        }
+
+        if (!animate || privateGridPosition == target) {
+            finishGroupSlide();
+            return;
+        }
+        slideGroups(privateGridPosition);
+        ValueAnimator motion = ValueAnimator.ofFloat(privateGridPosition, target);
+        tabGroupMotion = motion;
+        motion.setDuration(Math.max(60, Math.round(185 * Math.abs(target - privateGridPosition))));
+        motion.setInterpolator(GROUP_SLIDE);
+        motion.addUpdateListener(frame -> slideGroups((float) frame.getAnimatedValue()));
+        motion.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                if (tabGroupMotion != animation) return;
+                tabGroupMotion = null;
+                finishGroupSlide();
+            }
+        });
+        motion.start();
+    }
+
+    private void slideGroups(float position) {
+        privateGridPosition = position;
+        float width = tabGridHost.getWidth();
+        if (tabGridHost.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) width = -width;
+        boolean bothSearchable = tabGrid.hasTabs() && otherTabGrid.hasTabs();
+        otherTabGrid.slide(position, width, bothSearchable);
+        tabGrid.slide(position, width, bothSearchable);
+    }
+
+    private void stopGroupAnimator() {
+        if (tabGroupMotion == null) return;
+        tabGroupMotion.removeAllListeners();
+        tabGroupMotion.removeAllUpdateListeners();
+        tabGroupMotion.cancel();
+        tabGroupMotion = null;
+    }
+
+    private void finishGroupSlide() {
+        stopGroupAnimator();
+        if (otherTabGrid == null || otherTabGrid.getParent() == null) return;
+        slideGroups(privateTabList ? 1f : 0f);
+        tabGridHost.removeView(otherTabGrid);
+        otherTabGrid.park();
+        if (!privateTabList) updateRecentsPrivacy();
+    }
+
+    private void showPrivateTabShortcutHint(View anchor) {
+        if (!pages.privateAvailable() || !settings.takePrivateTabShortcutHint()) return;
+        HintBubble hint = new HintBubble(this, R.string.private_tab_shortcut_hint, surface, accent, ink, ripple,
+                this::dismissPrivateTabShortcutHint);
+        privateTabShortcutHint = hint;
+        hint.setPointerBelow(false);
+        hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        hint.setVisibility(View.INVISIBLE);
+        int width = Math.min(dp(280), Math.max(dp(80), shell.getWidth() - dp(24)));
+        sheet.addView(hint, new FrameLayout.LayoutParams(width, WRAP));
+        OneShotPreDrawListener.add(sheet, () -> {
+            if (privateTabShortcutHint != hint || !anchor.isAttachedToWindow()) return;
+            Rect bounds = new Rect(0, 0, anchor.getWidth(), anchor.getHeight());
+            sheet.offsetDescendantRectToMyCoords(anchor, bounds);
+            int margin = dp(8);
+            int x = Math.max(margin, Math.min(sheet.getWidth() - hint.getWidth() - margin,
+                    bounds.centerX() - hint.getWidth() / 2));
+            int y = Math.min(bounds.bottom + dp(5), sheet.getHeight() - hint.getHeight() - margin);
+            hint.offsetLeftAndRight(x - hint.getLeft());
+            hint.offsetTopAndBottom(y - hint.getTop());
+            hint.setPointerCenter(bounds.centerX() - x);
+            hint.postDelayed(() -> {
+                if (privateTabShortcutHint != hint || !hint.isAttachedToWindow()) return;
+                hint.setVisibility(View.VISIBLE);
+                hint.showIntro();
+                uiHandler.postDelayed(expirePrivateTabShortcutHint, 5500);
+            }, MotionUi.enabled() ? 260 : 0);
+        });
+    }
+
+    private void dismissPrivateTabShortcutHint() {
+        HintBubble hint = privateTabShortcutHint;
+        if (hint == null) return;
+        privateTabShortcutHint = null;
+        uiHandler.removeCallbacks(expirePrivateTabShortcutHint);
+        if (hint.getVisibility() == View.VISIBLE && hint.isAttachedToWindow() && MotionUi.enabled()) {
+            hint.animate().alpha(0f).setDuration(135).withEndAction(() -> sheet.removeView(hint)).start();
+        } else {
+            sheet.removeView(hint);
+        }
+    }
+
+    private void resetTabGridShortcut() {
+        lastPrivateSegmentTap = 0;
+        uiHandler.removeCallbacks(expirePrivateTabShortcutHint);
+        if (privateTabShortcutHint == null) return;
+        sheet.removeView(privateTabShortcutHint);
+        privateTabShortcutHint = null;
+    }
+
+    private void fillTabGrid(LinearLayout body) {
+        tabGridHost = new FrameLayout(this);
+        privateGridPosition = privateTabList ? 1f : 0f;
+        tabGrid = createTabGrid(privateTabList);
+        tabGridHost.addView(tabGrid, new FrameLayout.LayoutParams(MATCH, MATCH));
+        body.addView(tabGridHost, new LinearLayout.LayoutParams(MATCH, 0, 1));
+    }
+
+    private TabGridView createTabGrid(boolean secret) {
+        TabGridView view = new TabGridView(this, data.tabsIn(secret), data.active(), palette(), tabPreviews,
+                spaceSelector(), secret,
                 new TabGridView.Actions() {
-                    @Override public void open(BrowserData.Tab tab) { openGridTab(tab); }
-                    @Override public void close(BrowserData.Tab tab) { closeTab(tab); }
-                    @Override public void menu(BrowserData.Tab tab, View anchor) { showTabMenu(tab, anchor); }
+                    @Override public View emptyState() { return emptyTabGroup(secret); }
+                    @Override public void open(TabGridView source, BrowserData.Tab tab) {
+                        if (tabGrid == source) openGridTab(tab);
+                    }
+                    @Override public void close(TabGridView source, BrowserData.Tab tab) {
+                        if (tabGrid == source) closeTab(tab);
+                    }
+                    @Override public void menu(TabGridView source, BrowserData.Tab tab, View anchor) {
+                        if (tabGrid == source) showTabMenu(tab, anchor);
+                    }
+                    @Override public void switchGroup(TabGridView source, boolean secret) {
+                        if (tabGrid != source) return;
+                        lastPrivateSegmentTap = 0;
+                        dismissPrivateTabShortcutHint();
+                        selectTabGroup(secret);
+                    }
                 });
-        tabGrid.setCompact(settings.compactTabs);
-        boolean available = !privateTabList || pages.privateAvailable();
+        view.setCompact(settings.compactTabs);
+        return view;
+    }
+
+    private View emptyTabGroup(boolean secret) {
+        boolean available = !secret || pages.privateAvailable();
         ScrollView scroll = new ScrollView(this);
         LinearLayout empty = vertical();
-        empty.addView(section(!privateTabList ? R.string.no_tabs
+        empty.addView(section(!secret ? R.string.no_tabs
                 : available ? R.string.private_empty : R.string.private_unavailable));
         if (available) {
-            boolean newPrivate = privateTabList || settings.newTabsPrivate;
+            boolean newPrivate = secret || settings.newTabsPrivate;
             addCard(empty, actionLabel(newPrivate ? R.string.new_private_tab
-                    : R.string.new_tab, () -> newTab(newPrivate)));
+                    : R.string.new_tab, anchor -> {
+                        if (privateTabList == secret) newGridTab(newPrivate, anchor);
+                    }));
         }
         scroll.addView(empty);
-        tabGrid.setEmptyState(scroll);
-        body.addView(tabGrid, new LinearLayout.LayoutParams(MATCH, 0, 1));
-        if (animate) MotionUi.appear(tabGrid, dp(privateTabList ? 12 : -12), 0, 205);
+        return scroll;
     }
 
     private void refreshTabGrid() {
@@ -1642,9 +2269,46 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     }
 
     private void openGridTab(BrowserData.Tab tab) {
-        if (!data.tabs.contains(tab)) return;
+        if (panel != Panel.TABS || !data.tabs.contains(tab)) return;
         data.select(tab);
         showPanel(Panel.PAGE);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            trackingMorphTouch = false;
+            morphTouchTab = null;
+            if (panel == Panel.TABS && morphingTab != null && tabMorph != null && tabMorph.isOpeningGrid()) {
+                int[] location = new int[2];
+                shell.getLocationOnScreen(location);
+                morphDownX = event.getRawX();
+                morphDownY = event.getRawY();
+                if (tabMorph.contains(morphDownX - location[0], morphDownY - location[1])) {
+                    trackingMorphTouch = true;
+                    morphTouchTab = morphingTab;
+                }
+            }
+        }
+        if (!trackingMorphTouch) return super.dispatchTouchEvent(event);
+
+        int slop = ViewConfiguration.get(this).getScaledTouchSlop();
+        if (action == MotionEvent.ACTION_POINTER_DOWN
+                || Math.abs(event.getRawX() - morphDownX) > slop
+                || Math.abs(event.getRawY() - morphDownY) > slop) {
+            morphTouchTab = null;
+        }
+        if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP) {
+            BrowserData.Tab tapped = morphTouchTab;
+            morphTouchTab = null;
+            trackingMorphTouch = false;
+            if (action == MotionEvent.ACTION_UP && tapped != null && panel == Panel.TABS
+                    && privateTabList == tapped.privateTab
+                    && event.getEventTime() - event.getDownTime() < ViewConfiguration.getLongPressTimeout()) {
+                openGridTab(tapped);
+            }
+        }
+        return true;
     }
 
     private void confirmClearHistory() {
@@ -2100,6 +2764,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
             menu.add("reader", R.string.reader, pages::reader);
             menu.add("search", R.string.find, this::findInPage);
             if (!tab.privateTab) {
+                menu.add("forward", R.string.auth_open_browser, pages::openInAnotherBrowser);
                 menu.add("pin", tab.pinned ? R.string.unpin : R.string.pin, () -> togglePin(tab));
                 menu.add("bookmark", data.bookmarked(tab.url) ? R.string.remove_bookmark : R.string.save_bookmark,
                         () -> data.toggleBookmark(tab));
@@ -2132,7 +2797,8 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         SearchMenu menu = newMenu(R.string.tabs_menu);
         menu.add("plus", R.string.new_tab, () -> newTab(false));
         menu.add("private", R.string.new_private_tab, () -> newTab(true));
-        if (!privateTabList) {
+        boolean group = privateTabList;
+        if (!group) {
             addReopenItem(menu);
             menu.add("stack", R.string.select_space, () -> showSpacesMenu(anchor));
             List<BrowserData.Tab> regular = data.tabsIn(false);
@@ -2145,8 +2811,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
                                 R.string.close_unpinned_tabs, () -> closeTabGroup(false, false)));
             }
         }
-        if (!data.tabsIn(privateTabList).isEmpty()) {
-            boolean group = privateTabList;
+        if (!data.tabsIn(group).isEmpty()) {
             int close = group ? R.string.close_private_tabs : R.string.close_regular_tabs;
             int destructive = Color.parseColor(dark ? "#FFC0B4" : "#A23C37");
             menu.add("close", getString(close), destructive,
@@ -2205,7 +2870,19 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         LinearLayout row = horizontal();
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(9), dp(6), dp(5), dp(3));
-        EditText query = new EditText(this);
+        EditText query = new EditText(this) {
+            @Override public boolean onKeyPreIme(int keyCode, KeyEvent event) {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && keyCode == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+                        post(() -> {
+                            if (findField == this) closeFind();
+                        });
+                    }
+                    return true;
+                }
+                return super.onKeyPreIme(keyCode, event);
+            }
+        };
         query.setHint(R.string.find);
         query.setHintTextColor(muted);
         query.setTextColor(ink);
@@ -2241,10 +2918,14 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     }
 
     private boolean closeFind() {
+        return closeFind(true);
+    }
+
+    private boolean closeFind(boolean hideKeyboard) {
         View row = dock.findViewWithTag("find");
         if (row == null) return false;
         if (pendingKeyboard == findField) pendingKeyboard = null;
-        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(row.getWindowToken(), 0);
+        if (hideKeyboard) getSystemService(InputMethodManager.class).hideSoftInputFromWindow(row.getWindowToken(), 0);
         dock.removeView(row);
         findField = null;
         dockControls.setVisibility(View.VISIBLE);
@@ -2268,13 +2949,19 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         }
         if (tab == data.active()) {
             updateDock();
+            scheduleTabPreview(tab);
         }
         if (tabGrid != null) tabGrid.pageChanged(tab);
     }
 
     @Override public void progress(BrowserData.Tab tab, int percent) {
-        if (!settings.loadingLine || tab != data.active()) return;
-        progressBar.setScaleX(percent > 0 && percent < 100 ? percent / 100f : 0f);
+        if (tab != data.active()) return;
+        if (settings.loadingLine) progressBar.setScaleX(percent > 0 && percent < 100 ? percent / 100f : 0f);
+        if (percent == 100) scheduleTabPreview(tab);
+    }
+
+    @Override public void pageScrolled(BrowserData.Tab tab) {
+        scheduleTabPreview(tab);
     }
 
     @Override public void openTab(String url) {
@@ -2286,12 +2973,19 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         showActive();
     }
 
-    @Override public void linkMenu(String host, Runnable open, Runnable copy) {
+    @Override public void pageContextMenu(String host, PageEngine.ContextTarget link, PageEngine.ContextTarget image) {
         String title = data.active().privateTab ? getString(R.string.private_tab) : host;
         SearchMenu menu = newMenu(title);
-        menu.add("stack", R.string.page_open_in_tab, open);
-        menu.add("copy", R.string.page_copy_link, copy);
-        menu.show(popupAnchor());
+        if (link != null) {
+            menu.add("stack", R.string.page_open_in_tab, link.open());
+            menu.add("copy", R.string.page_copy_link, link.copy());
+        }
+        if (image != null) {
+            menu.add("themes", R.string.page_open_image_in_tab, image.open());
+            menu.add("copy", R.string.page_copy_image_address, image.copy());
+            if (image.download() != null) menu.add("download", R.string.page_download_image, image.download());
+        }
+        menu.showContext(popupAnchor());
     }
 
     @Override public void message(String text) {
@@ -2299,6 +2993,14 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     }
 
     @Override public void download(String url, String userAgent, String disposition, String mimeType) {
+        prepareDownload(url, userAgent, disposition, mimeType, false);
+    }
+
+    @Override public void downloadImage(String url, String userAgent) {
+        prepareDownload(url, userAgent, null, null, true);
+    }
+
+    private void prepareDownload(String url, String userAgent, String disposition, String mimeType, boolean image) {
         BrowserData.Tab tab = data.active();
         if (!isWebUrl(url) || tab.privateTab || !resumed || panel != Panel.PAGE) return;
         String origin = pages.displayedUrl(tab);
@@ -2307,14 +3009,23 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         boolean reserved = cleaned.isEmpty() || cleaned.equals(".") || cleaned.equals("..");
         final String filename = reserved || cleaned.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 240
                 ? "download" : cleaned;
+        boolean imageNeedsType = image && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                && filename.endsWith(".bin");
         Runnable start = () -> {
             if (resumed && panel == Panel.PAGE && data.active() == tab
                     && TextUtils.equals(origin, pages.displayedUrl(tab))) {
-                startDownload(url, userAgent, mimeType, filename);
+                if (imageNeedsType && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    String baseName = filename.substring(0, filename.length() - 4);
+                    boolean started = ImageDownload.start(this, url, userAgent, baseName.isEmpty() ? "image" : baseName);
+                    toast(started ? R.string.download_started : R.string.download_failed);
+                } else {
+                    startDownload(url, userAgent, mimeType, filename);
+                }
             }
         };
         if (!settings.confirmDownloads) start.run();
-        else confirm(popupAnchor(), R.string.download_action, getString(R.string.download_prompt, filename),
+        else confirm(popupAnchor(), R.string.download_action, imageNeedsType ? getString(R.string.page_download_image_prompt)
+                        : getString(R.string.download_prompt, filename),
                 "download", R.string.download_action, start);
     }
 
@@ -2340,8 +3051,13 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     @Override protected void onPause() {
         super.onPause();
         resumed = false;
+        gridEntryFrame = null;
         updateHomeIconMotion();
+        clearTabMorph();
         clearPanelDeparture();
+        finishGroupSlide();
+        resetTabGridShortcut();
+        cancelTabPreview();
         uiHandler.removeCallbacks(pollHandoff);
         uiHandler.removeCallbacks(expireHandoff);
         uiHandler.removeCallbacks(clearHistoryIfDue);
@@ -2366,6 +3082,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         StartingScreen.remember(this, settings);
         resumed = true;
         pages.resume();
+        scheduleTabPreview(data.active());
         updateHomeIconMotion();
         scheduleHistoryAutoClear();
         scheduleHandoffExpiry();
@@ -2375,6 +3092,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && pendingKeyboard != null) pendingKeyboard.post(this::showPendingKeyboard);
+        if (hasFocus && pages != null) scheduleTabPreview(data.active());
         updateHomeIconMotion();
     }
 
@@ -2382,14 +3100,20 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         stopSearchMotion();
         stopPagePlusMotion();
         if (homeIconMotion != null) homeIconMotion.setActive(false);
+        clearTabMorph();
         clearPanelDeparture();
+        finishGroupSlide();
+        resetTabGridShortcut();
+        uiHandler.removeCallbacks(idleTabPreview);
         uiHandler.removeCallbacks(saveBrowserState);
         uiHandler.removeCallbacks(clearHistoryIfDue);
         uiHandler.removeCallbacks(pollHandoff);
         uiHandler.removeCallbacks(expireHandoff);
         if (handoff != null) handoff.close();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && browserIme != null) browserIme.detach();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && browserBack != null) browserBack.intercept(false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && browserBack != null) {
+            browserBack.intercept(false, false);
+        }
         if (pages != null) pages.destroy(!isChangingConfigurations());
         tabPreviews.clear();
         super.onDestroy();
@@ -2399,6 +3123,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     @Override public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         if (level < android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return;
+        gridEntryFrame = null;
         tabPreviews.clear();
         if (pages != null) pages.trimMemory();
         if (tabGrid != null) tabGrid.refreshPreviews();
@@ -2412,13 +3137,17 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     }
 
     private boolean handleBack() {
+        return handleBack(true);
+    }
+
+    private boolean handleBack(boolean hideKeyboard) {
         if (pages == null) return false;
-        if (closeFind()) return true;
+        if (closeFind(hideKeyboard)) return true;
         if (editing) {
-            stopEditing();
+            stopEditing(hideKeyboard);
             return true;
         }
-        if (tabGrid != null && tabGrid.dismissSearch()) return true;
+        if (tabGrid != null && tabGrid.dismissSearch(hideKeyboard)) return true;
         if (tabGrid != null && !tabGrid.query().isEmpty()) {
             tabGrid.setQuery("");
             return true;
@@ -2431,22 +3160,52 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
             }
             return true;
         }
-        return pages.back();
+        if (pages.back()) return true;
+        BrowserData.Tab tab = data.active();
+        if (!isPage(tab)) return false;
+
+        cancelTabPreview();
+        clearTabMorph();
+        clearPanelDeparture();
+        if (tab.pinned) {
+            // Going to the start page should not erase a pinned site's address.
+            data.selectStartTabInCurrentSpace();
+        } else {
+            pages.returnToStart(tab);
+            tabPreviews.remove(tab);
+        }
+        showActive(false);
+        MotionUi.pageIn(landingWordmark, 0, dp(8), false);
+        return true;
     }
 
     private void syncBack() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && browserBack != null) {
-            browserBack.intercept(editing || findField != null || panel != Panel.PAGE || pages.canGoBack());
+            // Handle browser-owned fields before the IME. A cancelled predictive gesture
+            // must leave focus, the current query and the keyboard together.
+            boolean browserInput = editing || findField != null || panel == Panel.TABS;
+            browserBack.intercept(browserInput || panel != Panel.PAGE || isPage(data.active()), browserInput);
         }
     }
 
     private View backSurface() {
+        if (pendingGridCapture != null) cancelTabPreview();
+        clearTabMorph();
         clearPanelDeparture();
-        if (editing) return editDock;
+        if (editing || (browserIme != null && browserIme.hasVisibleKeyboard() && focusedBackInput() != null)) {
+            return null;
+        }
         if (findField != null) return (View) findField.getParent();
+        if (tabGrid != null && tabGrid.hasActiveSearch()) return tabGrid.searchSurface();
         if (panel == Panel.SETTINGS && category != SettingsView.Category.HOME) return sheet.getChildAt(0);
         if (panel != Panel.PAGE) return sheet;
-        return pages.canGoBack() ? web : null;
+        return isPage(data.active()) ? web : null;
+    }
+
+    private View focusedBackInput() {
+        if (editing && address.hasFocus()) return address;
+        if (findField != null && findField.hasFocus()) return findField;
+        return tabGrid == null ? null : tabGrid.focusedSearch();
     }
 
     private EntryRow entryRow(String title, String subtitle, Runnable action) {
@@ -2530,12 +3289,16 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     }
 
     private TextView actionLabel(int text, Runnable action) {
+        return actionLabel(text, view -> action.run());
+    }
+
+    private TextView actionLabel(int text, View.OnClickListener action) {
         TextView label = label(getString(text), 15, accent);
         label.setGravity(Gravity.CENTER_VERTICAL);
         label.setPadding(dp(14), 0, dp(14), 0);
         label.setMinHeight(dp(52));
         label.setBackground(clickable(surface, 15));
-        label.setOnClickListener(v -> action.run());
+        label.setOnClickListener(action);
         MotionUi.press(label);
         return label;
     }

@@ -1,0 +1,8 @@
+<resources>
+    <string name="auth_open_browser">Открыть в другом браузере</string>
+    <string name="auth_google_title">Войти через Google</string>
+    <string name="auth_google_description">Откройте сайт в другом браузере и начните вход там. Сеанс останется в том браузере.</string>
+    <string name="auth_google_blocked">Для входа через Google выберите «Открыть в другом браузере» в меню страницы.</string>
+    <string name="auth_google_private">Вход через Google недоступен в этой приватной вкладке.</string>
+    <string name="auth_no_browser">Другой браузер недоступен.</string>
+</resources>

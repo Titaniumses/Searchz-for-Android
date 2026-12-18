@@ -9,13 +9,13 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -28,16 +28,21 @@ import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.core.view.OneShotPreDrawListener;
+
 import java.util.ArrayList;
 import java.util.List;
 
 final class SearchMenu {
     private record Action(String icon, String label, int color, Runnable run) { }
+    private enum Presentation { STANDARD, OVERFLOW, CONTEXT }
 
     private static final PathInterpolator OPEN_CURVE = new PathInterpolator(.18f, .82f, .24f, 1f);
     private static final PathInterpolator CLOSE_CURVE = new PathInterpolator(.30f, .11f, .58f, 1f);
+    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
     private final Activity host;
+    private final float density;
     private final int surface, line, ink, muted, accent, ripple;
     private final String title;
     private final List<Action> actions = new ArrayList<>();
@@ -49,6 +54,7 @@ final class SearchMenu {
     SearchMenu(Activity host, String title, int surface, int line, int ink, int muted,
                int accent, int ripple) {
         this.host = host;
+        density = host.getResources().getDisplayMetrics().density;
         this.title = title;
         this.surface = surface;
         this.line = line;
@@ -72,16 +78,27 @@ final class SearchMenu {
     }
 
     void show(View anchor) {
-        show(anchor, false);
+        show(anchor, Presentation.STANDARD);
     }
 
     void showOverflow(View anchor) {
-        show(anchor, true);
+        show(anchor, Presentation.OVERFLOW);
     }
 
-    private void show(View anchor, boolean overflow) {
+    void showContext(View anchor) {
+        show(anchor, Presentation.CONTEXT);
+    }
+
+    private void show(View anchor, Presentation presentation) {
         if (!anchor.isAttachedToWindow() || host.isFinishing() || host.isDestroyed()
                 || actions.isEmpty() || popup != null) return;
+        Rect display = new Rect();
+        anchor.getWindowVisibleDisplayFrame(display);
+        int[] location = new int[2];
+        anchor.getLocationOnScreen(location);
+        int width = Math.min(dp(344), display.width() - dp(22));
+        if (width <= 0) return;
+
         closing = false;
         LinearLayout card = new LinearLayout(host);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -91,8 +108,12 @@ final class SearchMenu {
         heading.setText(title);
         heading.setTextColor(muted);
         heading.setTextSize(13);
-        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        heading.setTypeface(MEDIUM);
         heading.setPadding(dp(13), dp(9), dp(13), dp(8));
+        if (presentation == Presentation.CONTEXT) {
+            heading.setMaxLines(1);
+            heading.setEllipsize(TextUtils.TruncateAt.END);
+        }
         if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
         card.addView(heading);
         if (detail != null) {
@@ -109,13 +130,14 @@ final class SearchMenu {
         ruleSize.setMargins(dp(10), 0, dp(10), dp(3));
         card.addView(rule, ruleSize);
         ScrollView scroll = new ScrollView(host);
+        ColorStateList rowRipple = ColorStateList.valueOf(ripple);
 
         for (Action action : actions) {
-            LinearLayout row = new LinearLayout(host);
+            LinearLayout row = new ActionRow();
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(6), 0, dp(9), 0);
             row.setMinimumHeight(dp(48));
-            row.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple), null,
+            row.setBackground(new RippleDrawable(rowRipple, null,
                     boundary(Color.WHITE, 13, 0)));
             row.addView(new Glyph(host, action.icon, action.color == ink ? accent : action.color),
                     new LinearLayout.LayoutParams(dp(40), dp(44)));
@@ -127,18 +149,11 @@ final class SearchMenu {
             row.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
             row.setContentDescription(action.label);
             row.setFocusable(true);
-            MotionUi.press(row);
             row.setOnClickListener(v -> close(scroll, action.run));
             card.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
         scroll.addView(card, new ScrollView.LayoutParams(-1, -2));
 
-        Rect display = new Rect();
-        anchor.getWindowVisibleDisplayFrame(display);
-        int[] location = new int[2];
-        anchor.getLocationOnScreen(location);
-        int width = Math.min(dp(344), display.width() - dp(22));
-        if (width <= 0) return;
         card.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int above = location[1] - display.top - dp(9);
@@ -146,7 +161,9 @@ final class SearchMenu {
         boolean up = above >= below;
         int idealHeight = Math.min(card.getMeasuredHeight(), dp(610));
         int availableHeight = display.height() - dp(16);
-        if (overflow) availableHeight = Math.min(availableHeight, Math.max(above, below));
+        if (presentation == Presentation.OVERFLOW) {
+            availableHeight = Math.min(availableHeight, Math.max(above, below));
+        }
         int height = Math.min(idealHeight, availableHeight);
         if (height <= 0) return;
         scroll.setVerticalScrollBarEnabled(card.getMeasuredHeight() > height);
@@ -158,7 +175,7 @@ final class SearchMenu {
         Rect cardBounds = new Rect(x, y, x + width, y + height);
         Rect bounds = cardBounds;
         View content = scroll;
-        if (overflow && MotionUi.enabled()) {
+        if (presentation == Presentation.OVERFLOW && MotionUi.enabled()) {
             int seedRadius = dp(15);
             int centerX = location[0] + anchor.getWidth() / 2;
             int centerY = location[1] + anchor.getHeight() / 2;
@@ -173,7 +190,8 @@ final class SearchMenu {
             scroll.setClipToOutline(true);
         }
 
-        MenuWindow window = new MenuWindow(content, bounds, cardBounds, anchor, scroll);
+        int motionOffset = dp(up ? 9 : -9);
+        MenuWindow window = new MenuWindow(content, bounds, cardBounds, anchor, scroll, presentation, motionOffset);
         popup = window;
         window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         if (overflowSurface == null) window.setElevation(dp(14));
@@ -188,8 +206,39 @@ final class SearchMenu {
         });
         window.showAtLocation(anchor, Gravity.TOP | Gravity.LEFT, bounds.left, bounds.top);
         anchor.addOnAttachStateChangeListener(window);
-        if (overflowSurface != null) overflowSurface.animateTo(1f, 245, null);
-        else MotionUi.popupIn(scroll, dp(up ? 9 : -9));
+        if (overflowSurface != null) {
+            OverflowSurface animated = overflowSurface;
+            OneShotPreDrawListener.add(animated, () -> {
+                if (popup == window && !closing) animated.animateTo(1f, 245, null);
+            });
+        } else if (presentation == Presentation.CONTEXT) contextIn(scroll, motionOffset);
+        else MotionUi.popupIn(scroll, motionOffset);
+    }
+
+    private final class ActionRow extends LinearLayout {
+        private boolean pressed;
+
+        ActionRow() {
+            super(host);
+            setBaselineAligned(false);
+        }
+
+        @Override protected void drawableStateChanged() {
+            super.drawableStateChanged();
+            boolean next = isPressed() && isEnabled();
+            if (next == pressed) return;
+            pressed = next;
+            if (!MotionUi.enabled()) {
+                animate().cancel();
+                setScaleX(1f);
+                setScaleY(1f);
+                return;
+            }
+            // Create the press animation only for the row that actually receives a press.
+            float scale = next ? .976f : 1f;
+            animate().scaleX(scale).scaleY(scale).setStartDelay(0)
+                    .setDuration(next ? 85 : 165).setInterpolator(OPEN_CURVE).start();
+        }
     }
 
     private void close(ScrollView scroll, Runnable action) {
@@ -202,7 +251,28 @@ final class SearchMenu {
             if (action != null && !host.isDestroyed() && !host.isFinishing()) action.run();
         };
         if (overflowSurface != null) overflowSurface.animateTo(0f, 225, dismiss);
+        else if (window.presentation == Presentation.CONTEXT) contextOut(scroll, window.motionOffset, dismiss);
         else MotionUi.popupOut(scroll, dismiss);
+    }
+
+    private void contextIn(View card, int offset) {
+        if (!MotionUi.enabled()) return;
+        card.setAlpha(0f);
+        card.setScaleX(.955f);
+        card.setScaleY(.955f);
+        card.setTranslationY(offset);
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                .setDuration(325).setInterpolator(OPEN_CURVE).start();
+    }
+
+    private void contextOut(View card, int offset, Runnable dismiss) {
+        if (!MotionUi.enabled()) {
+            dismiss.run();
+            return;
+        }
+        card.animate().cancel();
+        card.animate().alpha(0f).scaleX(.97f).scaleY(.97f).translationY(offset * .7f)
+                .setDuration(220).setInterpolator(CLOSE_CURVE).withEndAction(dismiss).start();
     }
 
     private final class MenuWindow extends PopupWindow implements View.OnAttachStateChangeListener {
@@ -210,13 +280,18 @@ final class SearchMenu {
         private final ScrollView scroll;
         private final RectF card;
         private final int touchSlop;
+        private final Presentation presentation;
+        private final int motionOffset;
         private boolean outsideSequence, outsideTap;
         private float downX, downY;
 
-        MenuWindow(View content, Rect bounds, Rect cardBounds, View anchor, ScrollView scroll) {
+        MenuWindow(View content, Rect bounds, Rect cardBounds, View anchor, ScrollView scroll,
+                   Presentation presentation, int motionOffset) {
             super(content, bounds.width(), bounds.height(), true);
             this.anchor = anchor;
             this.scroll = scroll;
+            this.presentation = presentation;
+            this.motionOffset = motionOffset;
             card = new RectF(cardBounds);
             card.offset(-bounds.left, -bounds.top);
             touchSlop = ViewConfiguration.get(host).getScaledTouchSlop();
@@ -248,7 +323,7 @@ final class SearchMenu {
 
         @Override public void dismiss() {
             // The popup asks to dismiss itself for system Back and touches outside its window.
-            if (overflowSurface != null && isShowing() && anchor.isAttachedToWindow()
+            if ((overflowSurface != null || presentation == Presentation.CONTEXT) && isShowing() && anchor.isAttachedToWindow()
                     && !host.isFinishing() && !host.isDestroyed()) {
                 close(scroll, null);
             } else {
@@ -271,9 +346,11 @@ final class SearchMenu {
         private final ScrollView scroll;
         private final Rect window, seed, target;
         private final RectF outline = new RectF();
+        private final RectF border = new RectF();
         private final Rect shadow = new Rect();
-        private final Path clip = new Path();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float seedRadius = dp(15), cardRadius = dp(22), strokeWidth = dp(1);
+        private final float dotGap = dp(5), dotRadius = dp(1) + .25f;
         private float radius, fraction;
         private ValueAnimator motion;
 
@@ -296,6 +373,7 @@ final class SearchMenu {
             addView(scroll, params);
             setWillNotDraw(false);
             setElevation(dp(12));
+            setClipToOutline(true);
             setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline result) {
                     outline.round(shadow);
@@ -317,34 +395,27 @@ final class SearchMenu {
             paint.setColor(surface);
             canvas.drawRoundRect(outline, radius, radius, paint);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(1));
+            paint.setStrokeWidth(strokeWidth);
             paint.setColor(line);
-            canvas.drawRoundRect(outline, radius, radius, paint);
+            float borderRadius = radius - strokeWidth * .5f;
+            canvas.drawRoundRect(border, borderRadius, borderRadius, paint);
             if (fraction < .34f) {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(muted);
                 paint.setAlpha(Math.round(Color.alpha(muted) * (1f - fraction / .34f)));
                 for (int i = -1; i <= 1; i++) {
-                    canvas.drawCircle(seed.exactCenterX(), seed.exactCenterY() + i * dp(5),
-                            dp(1) + .25f, paint);
+                    canvas.drawCircle(seed.exactCenterX(), seed.exactCenterY() + i * dotGap, dotRadius, paint);
                 }
             }
-        }
-
-        @Override protected void dispatchDraw(Canvas canvas) {
-            int checkpoint = canvas.save();
-            canvas.clipPath(clip);
-            super.dispatchDraw(canvas);
-            canvas.restoreToCount(checkpoint);
         }
 
         private void drawAt(float amount) {
             fraction = amount;
             outline.set(mix(seed.left, target.left), mix(seed.top, target.top),
                     mix(seed.right, target.right), mix(seed.bottom, target.bottom));
-            radius = mix(dp(15), dp(22));
-            clip.rewind();
-            clip.addRoundRect(outline, radius, radius, Path.Direction.CW);
+            radius = mix(seedRadius, cardRadius);
+            border.set(outline);
+            border.inset(strokeWidth * .5f, strokeWidth * .5f);
             scroll.setTranslationX(outline.left - target.left);
             scroll.setTranslationY(outline.top - target.top);
             scroll.setAlpha(Math.max(0f, Math.min(1f, (amount - .68f) / .32f)));
@@ -398,6 +469,6 @@ final class SearchMenu {
     }
 
     private int dp(int value) {
-        return Math.round(value * host.getResources().getDisplayMetrics().density);
+        return Math.round(value * density);
     }
 }

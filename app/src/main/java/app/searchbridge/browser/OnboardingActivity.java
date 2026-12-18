@@ -66,6 +66,7 @@ public final class OnboardingActivity extends Activity {
         settings.newTabsPrivate = choices.newTabsPrivate();
         settings.darkPages = choices.darkPages();
         settings.toolbarAtTop = choices.toolbarAtTop();
+        settings.pageRefreshRate = choices.pageRefreshRate();
         settings.setAppearanceMode(choices.dark());
         settings.selectLook(choices.look());
         settings.accent = choices.accent();

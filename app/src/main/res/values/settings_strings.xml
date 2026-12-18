@@ -7,6 +7,10 @@
     <string name="settings_default_browser">Open links from other apps</string>
     <string name="settings_default_browser_detail">Choose the default browser for Android</string>
     <string name="settings_default_browser_unavailable">Android’s default browser settings are unavailable</string>
+    <string name="settings_page_refresh_rate">Preferred page refresh rate</string>
+    <string name="settings_refresh_rate_system">System</string>
+    <string name="settings_refresh_rate_60">60 Hz</string>
+    <string name="settings_refresh_rate_120">120 Hz</string>
     <string name="settings_restore_tabs">Restore tabs at launch</string>
     <string name="settings_restore_tabs_detail">Reopen ordinary tabs from the previous session</string>
     <string name="settings_desktop">Request desktop sites</string>

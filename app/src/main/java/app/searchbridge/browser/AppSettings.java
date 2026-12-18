@@ -1,5 +1,6 @@
 package app.searchbridge.browser;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -13,6 +14,7 @@ final class AppSettings {
     private static final String HISTORY_CLEAR_AT = "history_clear_at";
     private static final String FIRST_RUN_FINISHED = "first_run_finished";
     private static final String HOME_SEARCH_HINT_SEEN = "home_search_hint_seen";
+    private static final String PRIVATE_TAB_SHORTCUT_HINT_SEEN = "private_tab_shortcut_hint_seen";
 
     enum Look {
         SYSTEM(0), LIGHT(R.string.look_default), DARK(R.string.look_default),
@@ -133,11 +135,12 @@ final class AppSettings {
     boolean allowAutoplay;
     boolean blockThirdPartyCookies;
     int textZoom;
+    PageRefreshRate pageRefreshRate;
     private HistoryAutoClear historyAutoClear;
     private long historyClearAt;
 
-    AppSettings(Context context) {
-        preferences = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE);
+    AppSettings(Activity activity) {
+        preferences = activity.getSharedPreferences("app_settings", Context.MODE_PRIVATE);
         look = readChoice(LOOK, Look.SYSTEM);
         lightLook = readLook(LIGHT_LOOK, Look.LIGHT, false);
         darkLook = readLook(DARK_LOOK, Look.DARK, true);
@@ -163,6 +166,9 @@ final class AppSettings {
         reuseExternalTabs = preferences.getBoolean("reuse_external_tabs", true);
         allowAutoplay = preferences.getBoolean("allow_autoplay", false);
         blockThirdPartyCookies = preferences.getBoolean("block_third_party_cookies", true);
+        PageRefreshRate defaultRate = PageRefreshRate.available(activity).contains(PageRefreshRate.HZ_120)
+                ? PageRefreshRate.HZ_120 : PageRefreshRate.SYSTEM;
+        pageRefreshRate = readChoice("page_refresh_rate", defaultRate);
         int savedZoom = preferences.getInt("text_zoom", 100);
         textZoom = savedZoom == 85 || savedZoom == 115 || savedZoom == 130 ? savedZoom : 100;
     }
@@ -189,6 +195,12 @@ final class AppSettings {
 
     void markHomeSearchHintSeen() {
         preferences.edit().putBoolean(HOME_SEARCH_HINT_SEEN, true).apply();
+    }
+
+    boolean takePrivateTabShortcutHint() {
+        if (preferences.getBoolean(PRIVATE_TAB_SHORTCUT_HINT_SEEN, false)) return false;
+        preferences.edit().putBoolean(PRIVATE_TAB_SHORTCUT_HINT_SEEN, true).apply();
+        return true;
     }
 
     boolean isDark(Configuration configuration) {
@@ -305,6 +317,7 @@ final class AppSettings {
                 .putBoolean("reuse_external_tabs", reuseExternalTabs)
                 .putBoolean("allow_autoplay", allowAutoplay)
                 .putBoolean("block_third_party_cookies", blockThirdPartyCookies)
+                .putString("page_refresh_rate", pageRefreshRate.name())
                 .putInt("text_zoom", textZoom);
     }
 

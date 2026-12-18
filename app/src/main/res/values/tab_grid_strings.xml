@@ -4,4 +4,5 @@
     <string name="tab_grid_clear_search">Clear tab search</string>
     <string name="tab_grid_no_results">No matching tabs</string>
     <string name="tab_grid_pinned">Pinned, %1$s</string>
+    <string name="private_tab_shortcut_hint">Double-tap Private to open a new private tab.</string>
 </resources>

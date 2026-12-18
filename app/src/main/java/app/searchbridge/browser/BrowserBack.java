@@ -13,6 +13,7 @@ import android.window.OnBackAnimationCallback;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 @TargetApi(Build.VERSION_CODES.TIRAMISU)
@@ -21,23 +22,28 @@ final class BrowserBack {
     private final OnBackInvokedCallback callback;
     private final Progress progress;
     private boolean registered;
+    private int priority;
 
-    BrowserBack(Activity host, Supplier<View> destination, Runnable commit) {
+    BrowserBack(Activity host, Supplier<View> destination, BrowserIme ime,
+                Supplier<View> focusedInput, Consumer<Boolean> commit) {
         dispatcher = host.getOnBackInvokedDispatcher();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             progress = new Progress(destination);
-            callback = Api34.callback(progress, commit);
+            callback = Api34.callback(progress, ime, focusedInput, commit);
         } else {
             progress = null;
-            callback = commit::run;
+            callback = () -> commit.accept(false);
         }
     }
 
-    void intercept(boolean enable) {
-        if (enable == registered) return;
+    void intercept(boolean enable, boolean beforeKeyboard) {
+        int nextPriority = beforeKeyboard ? OnBackInvokedDispatcher.PRIORITY_OVERLAY
+                : OnBackInvokedDispatcher.PRIORITY_DEFAULT;
+        if (enable == registered && (!enable || priority == nextPriority)) return;
         registered = enable;
+        priority = nextPriority;
         if (enable) {
-            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+            dispatcher.registerOnBackInvokedCallback(priority, callback);
         } else {
             dispatcher.unregisterOnBackInvokedCallback(callback);
             if (progress != null) progress.reset(false);
@@ -157,23 +163,27 @@ final class BrowserBack {
 
     @TargetApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private static final class Api34 {
-        static OnBackAnimationCallback callback(Progress progress, Runnable commit) {
+        static OnBackAnimationCallback callback(Progress progress, BrowserIme ime,
+                                                 Supplier<View> focusedInput, Consumer<Boolean> commit) {
             return new OnBackAnimationCallback() {
                 @Override public void onBackStarted(BackEvent event) {
                     progress.start(event.getSwipeEdge() == BackEvent.EDGE_RIGHT ? -1 : 1);
+                    if (ime != null && MotionUi.enabled()) ime.startBack(focusedInput.get());
                 }
 
                 @Override public void onBackProgressed(BackEvent event) {
                     progress.move(event.getProgress());
+                    if (ime != null) ime.progressBack(event.getProgress());
                 }
 
                 @Override public void onBackCancelled() {
                     progress.reset(true);
+                    if (ime != null) ime.cancelBack();
                 }
 
                 @Override public void onBackInvoked() {
                     progress.reset(false);
-                    commit.run();
+                    if (ime == null || !ime.commitBack(focusedInput, commit)) commit.accept(false);
                 }
             };
         }
