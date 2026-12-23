@@ -640,14 +640,17 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         locationTitle.setEllipsize(settings.fullAddress && !compactText
                 ? TextUtils.TruncateAt.MIDDLE : TextUtils.TruncateAt.START);
         if (!TextUtils.equals(locationTitle.getText(), title)) locationTitle.setText(title);
-        addressIcon.setShape(hasAddress && visible.regionMatches(true, 0, "http:", 0, 5)
-                ? "http" : localPrivate ? "private" : "search");
+        boolean http = hasAddress && visible.regionMatches(true, 0, "http://", 0, 7);
+        boolean secure = hasAddress && pages.hasVerifiedHttps(tab);
+        addressIcon.setShape(http ? "http" : secure ? "lock" : !hasAddress && localPrivate ? "private" : "search");
         locationTitle.setTextColor(hasAddress ? ink : muted);
         View location = (View) locationTitle.getParent();
         String description = hasAddress ? visible : prompt;
         if (!TextUtils.equals(location.getContentDescription(), description)) {
             location.setContentDescription(description);
         }
+        ViewCompat.setStateDescription(location, http ? getString(R.string.address_insecure_http)
+                : secure ? getString(R.string.address_secure_https) : null);
         String addTab = getString(localPrivate || settings.newTabsPrivate ? R.string.new_private_tab : R.string.new_tab);
         if (!TextUtils.equals(newTabButton.getContentDescription(), addTab)) {
             newTabButton.setContentDescription(addTab);
@@ -672,7 +675,6 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         landingIcon.setAppearance(secret, secret ? privateInk : accent, secret ? privateField : tint);
         landingDetail.setVisibility(secret ? View.VISIBLE : View.GONE);
         addressIcon.setTint(secret ? privateInk : muted);
-        addressIcon.setShape(secret ? "private" : "search");
         newTabButton.setTint(secret ? privateInk : accent);
         tabsButton.setTint(secret ? privateInk : accent);
         tabsButton.setPrivateBadge(secret);
@@ -914,14 +916,16 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         }
         // A tap can land on the empty-state row before its group has settled.
         finishGroupSlide();
-        RectF bounds = MotionUi.enabled() ? morphBounds(anchor) : null;
-        data.add("", true, privateTab);
-        if (bounds == null) {
-            showPanel(Panel.PAGE);
-            beginEditing();
-        } else {
-            showPanel(Panel.PAGE, new NewTabOrigin(anchor, bounds));
+        RectF bounds = null;
+        if (MotionUi.enabled()) {
+            bounds = morphBounds(anchor, false);
+            if (bounds == null) {
+                anchor = tabGridPlus;
+                bounds = morphBounds(anchor);
+            }
         }
+        data.add("", true, privateTab);
+        showPanel(Panel.PAGE, new NewTabOrigin(anchor, bounds));
     }
 
     private void closeTab(BrowserData.Tab tab) {
@@ -1506,7 +1510,9 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         boolean keepGrid = closingFrom != null && (!drawnPrivateGroup
                 || tab.privateTab && (newTabOrigin == null || !tabGrid.hasTabs()));
         moveOutPanel(previous, next, settingsChanged, slideX, slideY, keepGrid);
-        if ((newTabOrigin != null || reversingShrink) && departingPanel == null) coverDepartingGrid();
+        if (closingFrom != null && (newTabOrigin != null || reversingShrink) && departingPanel == null) {
+            coverDepartingGrid();
+        }
         if (betweenPageAndTabs && MotionUi.enabled()) startTabDockMotion(next == Panel.PAGE, dockReveal);
         panel = next;
         pages.setPagePanelVisible(next == Panel.PAGE);
@@ -1540,7 +1546,8 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
                 scheduleTabMorph(closingFrom, tab, departingPanel, closingPreview, returningFrame, false, ongoing,
                         newTabOrigin != null);
             } else if (betweenPageAndTabs) {
-                fadeTabSurface(isPage(tab) ? web : landingWordmark);
+                fadeTabSurface(isPage(tab) ? web : landingWordmark,
+                        newTabOrigin == null ? null : () -> editCreatedTab(tab));
             } else if (previous != Panel.PAGE && !changedTab) {
                 View destination = isPage(tab) ? web : landingWordmark;
                 MotionUi.pageIn(destination, 0, -slideY / 2f, false, previous == Panel.SETTINGS);
@@ -1564,7 +1571,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         sheet.addView(body, new FrameLayout.LayoutParams(MATCH, MATCH, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         if (openingFrom == null && (previous != next || settingsChanged)) {
             if (betweenPageAndTabs) {
-                fadeTabSurface(body);
+                fadeTabSurface(body, null);
             } else {
                 MotionUi.pageIn(body, slideX, slideY, true, previous == Panel.SETTINGS || next == Panel.SETTINGS);
             }
@@ -1670,11 +1677,16 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
     }
 
     private RectF morphBounds(View item) {
-        if (item == null || !item.isLaidOut() || !item.isShown()) return null;
+        return morphBounds(item, true);
+    }
+
+    private RectF morphBounds(View item, boolean requireFullSize) {
+        if (item == null || !item.isShown() || requireFullSize && !item.isLaidOut()) return null;
         Rect bounds = new Rect();
         Rect scene = new Rect();
         if (!item.getGlobalVisibleRect(bounds) || !shell.getGlobalVisibleRect(scene)) return null;
-        if (bounds.width() < item.getWidth() * .75f || bounds.height() < item.getHeight() * .75f) return null;
+        if (bounds.isEmpty() || requireFullSize
+                && (bounds.width() < item.getWidth() * .75f || bounds.height() < item.getHeight() * .75f)) return null;
         bounds.offset(-scene.left, -scene.top);
         return new RectF(bounds);
     }
@@ -1707,12 +1719,8 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
             if (end == null || gridBody == null || data.active() != tab) {
                 hideGridSource();
                 if (!opensGrid) clearPanelDeparture();
-                if (newTab && panel == Panel.PAGE && data.active() == tab) {
-                    finishTabDockMotion();
-                    beginEditing();
-                } else {
-                    fadeTabSurface(opensGrid ? gridBody : home ? landingWordmark : web);
-                }
+                fadeTabSurface(opensGrid ? gridBody : home ? landingWordmark : web,
+                        newTab ? () -> editCreatedTab(tab) : null);
                 return;
             }
             int cardRadius = dp(15);
@@ -1779,7 +1787,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
                 }
                 if (!opensGrid) shell.postOnAnimation(() -> {
                     if (departingPanel == gridBody) clearPanelDeparture();
-                    if (newTab && completed && resumed && panel == Panel.PAGE && data.active() == tab) beginEditing();
+                    if (newTab && completed) editCreatedTab(tab);
                 });
             }, newTab);
         });
@@ -1822,9 +1830,14 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         }
     }
 
-    private void fadeTabSurface(View surface) {
+    private void editCreatedTab(BrowserData.Tab tab) {
+        if (resumed && panel == Panel.PAGE && data.active() == tab) beginEditing();
+    }
+
+    private void fadeTabSurface(View surface, Runnable afterFade) {
         if (surface == null || !MotionUi.enabled()) {
             finishTabDockMotion();
+            if (afterFade != null) afterFade.run();
             return;
         }
         tabFade = surface;
@@ -1841,6 +1854,7 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
                 tabFade = null;
                 tabFadeMotion = null;
                 finishTabDockMotion();
+                if (afterFade != null) afterFade.run();
             }
         });
         tabFadeMotion.start();
@@ -2758,13 +2772,20 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
         menu.add("plus", R.string.new_tab, () -> newTab(false));
         menu.add("private", R.string.new_private_tab, () -> newTab(true));
         if (isPage(tab) && tab.url.equals(pages.displayedUrl(tab))) {
+            boolean googleVerification = pages.showingGoogleSearchVerification();
+            if (googleVerification) {
+                menu.detail(getString(R.string.auth_google_verification_detail));
+                if (!tab.privateTab) {
+                    menu.add("forward", R.string.auth_google_verification_open, pages::openInAnotherBrowser);
+                }
+            }
             if (pages.canGoBack()) menu.add("back", R.string.back, () -> pages.back());
             if (pages.canGoForward()) menu.add("forward", R.string.forward, () -> pages.forward());
             menu.add("reload", R.string.reload, pages::reload);
             menu.add("reader", R.string.reader, pages::reader);
             menu.add("search", R.string.find, this::findInPage);
             if (!tab.privateTab) {
-                menu.add("forward", R.string.auth_open_browser, pages::openInAnotherBrowser);
+                if (!googleVerification) menu.add("forward", R.string.auth_open_browser, pages::openInAnotherBrowser);
                 menu.add("pin", tab.pinned ? R.string.unpin : R.string.pin, () -> togglePin(tab));
                 menu.add("bookmark", data.bookmarked(tab.url) ? R.string.remove_bookmark : R.string.save_bookmark,
                         () -> data.toggleBookmark(tab));
@@ -2795,8 +2816,8 @@ public final class MainActivity extends Activity implements PageEngine.Listener,
 
     private void showTabGroupMenu(View anchor) {
         SearchMenu menu = newMenu(R.string.tabs_menu);
-        menu.add("plus", R.string.new_tab, () -> newTab(false));
-        menu.add("private", R.string.new_private_tab, () -> newTab(true));
+        menu.add("plus", R.string.new_tab, () -> newGridTab(false, anchor));
+        menu.add("private", R.string.new_private_tab, () -> newGridTab(true, anchor));
         boolean group = privateTabList;
         if (!group) {
             addReopenItem(menu);

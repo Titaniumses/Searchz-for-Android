@@ -4,5 +4,8 @@
     <string name="auth_google_description">Откройте сайт в другом браузере и начните вход там. Сеанс останется в том браузере.</string>
     <string name="auth_google_blocked">Для входа через Google выберите «Открыть в другом браузере» в меню страницы.</string>
     <string name="auth_google_private">Вход через Google недоступен в этой приватной вкладке.</string>
+    <string name="auth_google_verification_notice">Google проверяет сеть. Подробности в меню страницы.</string>
+    <string name="auth_google_verification_detail">Google может запрашивать проверку повторно в общей сети или через VPN. Если проверка видна, её можно пройти прямо на странице.</string>
+    <string name="auth_google_verification_open">Открыть Google в другом браузере</string>
     <string name="auth_no_browser">Другой браузер недоступен.</string>
 </resources>

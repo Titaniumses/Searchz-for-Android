@@ -4,5 +4,8 @@
     <string name="auth_google_description">Open the site in another browser and start sign-in there. Your session will stay in that browser.</string>
     <string name="auth_google_blocked">To sign in with Google, choose Open in another browser from the page menu.</string>
     <string name="auth_google_private">Google sign-in is unavailable in this private tab.</string>
+    <string name="auth_google_verification_notice">Google is checking the network. See the page menu for help.</string>
+    <string name="auth_google_verification_detail">Google may ask for verification repeatedly on a shared network or VPN. If the challenge appears here, you can complete it on this page.</string>
+    <string name="auth_google_verification_open">Open Google in another browser</string>
     <string name="auth_no_browser">No other browser is available.</string>
 </resources>

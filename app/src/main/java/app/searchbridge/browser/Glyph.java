@@ -90,14 +90,15 @@ final class Glyph extends View {
                 rect.set(-4, -7, 4, 2);
                 canvas.drawRoundRect(rect, 1.6f, 1.6f, ink);
             }
-            case "private" -> drawLock(canvas, rect, ink);
+            case "lock", "private" -> drawLock(canvas, rect, ink);
             case "http" -> {
-                canvas.drawLine(0, -7, -8, 7, ink);
-                canvas.drawLine(0, -7, 8, 7, ink);
-                canvas.drawLine(-8, 7, 8, 7, ink);
-                canvas.drawLine(0, -2, 0, 2, ink);
-                ink.setStyle(Paint.Style.FILL);
-                canvas.drawCircle(0, 4.5f, 0.9f, ink);
+                canvas.save();
+                canvas.rotate(45);
+                canvas.clipOutRect(-13f, -1.9f, 13f, 1.9f);
+                canvas.rotate(-45);
+                drawLock(canvas, rect, ink);
+                canvas.restore();
+                canvas.drawLine(-8, -8, 8, 8, ink);
             }
             case "reload" -> {
                 rect.set(-7, -7, 7, 7);

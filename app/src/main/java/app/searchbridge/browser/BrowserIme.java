@@ -79,8 +79,7 @@ final class BrowserIme {
                 float fraction = backMotion != null ? backMotion.closingProgress()
                         : distance == 0 ? motion.getInterpolatedFraction()
                                 : (drawnBottom - startBottom) / (float) distance;
-                // Move only the chrome during the inset animation. Address editing keeps the
-                // viewport under the keyboard, while page fields resize to their destination.
+                // The dock tracks the drawn keyboard edge while the page remains behind it.
                 listener.imeFrame(root.getPaddingBottom() - drawnBottom,
                         Math.max(0f, Math.min(1f, fraction)));
                 return insets;
@@ -284,6 +283,11 @@ final class BrowserIme {
         Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
         int bottom = addressOverlay ? bars.bottom
                 : Math.max(bars.bottom, insets.getInsets(WindowInsets.Type.ime()).bottom);
+        if (motion != null && !addressOverlay) {
+            // Shrinking to the final inset early exposes the root between the page and the
+            // moving dock. Keep the larger viewport until the keyboard reaches its destination.
+            bottom = Math.max(bars.bottom, Math.min(bottom, root.getPaddingBottom()));
+        }
         if (root.getPaddingLeft() != bars.left || root.getPaddingTop() != bars.top
                 || root.getPaddingRight() != bars.right || root.getPaddingBottom() != bottom) {
             root.setPadding(bars.left, bars.top, bars.right, bottom);

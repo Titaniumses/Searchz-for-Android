@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -23,6 +24,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -80,12 +82,14 @@ final class PageEngine {
         volatile String documentHost = "";
         String displayedUrl = "";
         String failedUrl = "";
+        boolean verifiedHttps;
         int progress = 100;
         boolean reading;
         boolean desktop;
         int navigation;
         int document;
         int googlePromptDocument = -1;
+        boolean googleVerificationNoticeShown;
 
         Page(BrowserData.Tab tab) {
             this.tab = tab;
@@ -166,6 +170,11 @@ final class PageEngine {
         return page != null && !page.displayedUrl.isEmpty() ? page.displayedUrl : tab.url;
     }
 
+    boolean hasVerifiedHttps(BrowserData.Tab tab) {
+        Page page = pages.get(tab);
+        return page != null && page.verifiedHttps && page.displayedUrl.equals(tab.url);
+    }
+
     View previewSurface(BrowserData.Tab tab) {
         if (tab == null || tab.privateTab || tab != active) return null;
         Page page = current();
@@ -235,6 +244,7 @@ final class PageEngine {
     private void navigate(Page page, String url, Bundle saved) {
         WebView view = page.view;
         int navigation = ++page.navigation;
+        page.verifiedHttps = false;
         invalidatePageActions(page);
         Runnable start = () -> {
             if (page.view != view || page.navigation != navigation) return;
@@ -658,6 +668,7 @@ final class PageEngine {
         page.desktop = false;
         page.progress = 100;
         page.displayedUrl = "";
+        page.verifiedHttps = false;
         view.destroy();
     }
 
@@ -882,14 +893,23 @@ final class PageEngine {
         showExternalPrompt(prompt);
     }
 
+    boolean showingGoogleSearchVerification() {
+        Page page = current();
+        return page != null && BrowserAuthentication.isGoogleSearchVerification(Uri.parse(page.displayedUrl));
+    }
+
     void openInAnotherBrowser() {
         Page page = current();
         if (page == null || page.view == null || page.tab.privateTab || !acceptsPageAction(page, page.view)) return;
         String displayed = displayedUrl(page.tab);
         if (!isWeb(displayed)) return;
         Uri address = Uri.parse(displayed);
-        chooseExternalBrowser(page, page.view, BrowserAuthentication.isGoogleAccounts(address)
-                ? BrowserAuthentication.GOOGLE_ACCOUNTS : address);
+        if (BrowserAuthentication.isGoogleSearchVerification(address)) {
+            address = BrowserAuthentication.GOOGLE_SEARCH_HOME;
+        } else if (BrowserAuthentication.isGoogleAccounts(address)) {
+            address = BrowserAuthentication.GOOGLE_ACCOUNTS;
+        }
+        chooseExternalBrowser(page, page.view, address);
     }
 
     private void offerGoogleSignIn(Page page, WebView view) {
@@ -1023,6 +1043,7 @@ final class PageEngine {
             url = BrowserAuthentication.pageAddress(url);
             page.documentHost = host(Uri.parse(url));
             page.failedUrl = "";
+            page.verifiedHttps = false;
             page.reading = false;
             page.tab.url = url;
             listener.changed(page.tab, false);
@@ -1043,7 +1064,15 @@ final class PageEngine {
         public void onPageCommitVisible(WebView view, String url) {
             if (page.view != view || !isWeb(url)) return;
             page.displayedUrl = BrowserAuthentication.pageAddress(url);
+            page.verifiedHttps = url.regionMatches(true, 0, "https://", 0, 8)
+                    && url.equals(view.getUrl()) && !url.equals(page.failedUrl) && view.getCertificate() != null;
             listener.changed(page.tab, false);
+            if (!BrowserAuthentication.isGoogleSearchVerification(Uri.parse(url))) {
+                page.googleVerificationNoticeShown = false;
+            } else if (!page.googleVerificationNoticeShown && acceptsPageAction(page, view)) {
+                page.googleVerificationNoticeShown = true;
+                message(R.string.auth_google_verification_notice);
+            }
         }
 
         @Override
@@ -1064,9 +1093,21 @@ final class PageEngine {
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (page.view != view || !request.isForMainFrame()) return;
             page.failedUrl = request.getUrl().toString();
+            page.verifiedHttps = false;
             page.progress = 100;
             listener.progress(page.tab, 100);
+            listener.changed(page.tab, false);
             if (page.tab == active) message(R.string.page_load_error);
+        }
+
+        @Override
+        public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+            handler.cancel();
+            String url = error.getUrl();
+            if (page.view != view || url == null || !url.equals(page.tab.url) && !url.equals(view.getUrl())) return;
+            page.failedUrl = url;
+            page.verifiedHttps = false;
+            listener.changed(page.tab, false);
         }
 
         @Override

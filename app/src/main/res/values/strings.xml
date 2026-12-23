@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name">Searchz</string>
     <string name="address">Search or enter an address</string>
+    <string name="address_secure_https">Secure HTTPS connection</string>
+    <string name="address_insecure_http">Unencrypted HTTP connection</string>
     <string name="tab_count">%1$d open tabs</string>
     <string name="tabs">Tabs</string>
     <string name="new_tab">New tab</string>

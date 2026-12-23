@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name">Searchz</string>
     <string name="address">Поиск или адрес</string>
+    <string name="address_secure_https">Защищённое соединение HTTPS</string>
+    <string name="address_insecure_http">Незашифрованное соединение HTTP</string>
     <string name="tab_count">Открыто вкладок: %1$d</string>
     <string name="tabs">Вкладки</string>
     <string name="new_tab">Новая вкладка</string>

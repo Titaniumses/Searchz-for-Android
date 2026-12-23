@@ -20,6 +20,7 @@ import java.util.Set;
 
 final class BrowserAuthentication {
     static final Uri GOOGLE_ACCOUNTS = Uri.parse("https://accounts.google.com/");
+    static final Uri GOOGLE_SEARCH_HOME = Uri.parse("https://www.google.com/");
 
     record Browser(CharSequence label, ComponentName component) { }
 
@@ -53,6 +54,17 @@ final class BrowserAuthentication {
         int port = url.getPort();
         return ("https".equalsIgnoreCase(scheme) && (port == -1 || port == 443))
                 || ("http".equalsIgnoreCase(scheme) && (port == -1 || port == 80));
+    }
+
+    static boolean isGoogleSearchVerification(Uri url) {
+        if (!"https".equalsIgnoreCase(url.getScheme())) return false;
+        String authority = url.getEncodedAuthority();
+        if (!"www.google.com".equalsIgnoreCase(authority) && !"www.google.com:443".equalsIgnoreCase(authority)
+                && !"google.com".equalsIgnoreCase(authority) && !"google.com:443".equalsIgnoreCase(authority)) {
+            return false;
+        }
+        String path = url.getEncodedPath();
+        return path != null && (path.equals("/sorry") || path.startsWith("/sorry/"));
     }
 
     static List<Browser> browsers(Context context, Uri address) {
